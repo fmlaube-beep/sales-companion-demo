@@ -250,8 +250,14 @@
     },
   };
 
+  // Weitere Beispiele aus db/seed/beispiele_quelle.py (über demo-daten.js)
+  function ausSpez(id) {
+    const s = ((window.DEMO_DATEN || {}).beispiel_spec || {})[id];
+    if (!s) return null;
+    return { zusammenfassung: s.zusammenfassung, stimmung: s.stimmung, e: s.e, z: s.z, f: () => s.f.map((x) => frage(x[0], x[1], x[2], x[3])), weiter: s.weiter || [] };
+  }
   function ausBeispiel(id, text, heute) {
-    const v = BEISPIEL[id];
+    const v = BEISPIEL[id] || ausSpez(id);
     if (!v) return null;
     const erkenntnisse = v.e
       .filter(([, , , z]) => belegt(z, text))
