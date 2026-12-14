@@ -1,4 +1,4 @@
-import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612150017";
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612150046";
 
 export default {
   // Zentrale (R6, Konzept-Folien 5, 6, 10): Signal aus dem Feld, Frage der Geschäftsführung, Weiche, Antworten, Thema des Quartals.
@@ -174,9 +174,27 @@ export default {
         ${b.regionen.length > 1 ? `<p class="fein">${b.regionen.map((r) => `${esc(r.region)}: ${r.erzaehlt} von ${r.termine} erzählt`).join(" · ")}</p>` : ""}
       </div>`;
     };
+    // Stille Post auf einen Blick: die Botschaft mit dem größten Verlust, Station für Station
+    const sp = k.botschaften.find((b) => b.einordnung.wo_verloren !== "nirgends") || k.botschaften[0];
+    const stille = sp
+      ? (() => {
+          const g = sp.gesamt;
+          const p = (x) => (g.termine ? Math.round((x / g.termine) * 100) : 0);
+          const st = [
+            ["Kick-off", "Botschaft klar", 100],
+            ["Im Termin", "erzählt", p(g.erzaehlt)],
+            ["Mit Geschichte", "was uns abhebt", p(g.mit_geschichte)],
+            ["Beim Kunden", "reagiert", p(g.reagiert)],
+          ];
+          return `<div class="stille"><span class="lab">Stille Post · ${esc(sp.titel)}</span>
+            <div class="stille-kette">${st.map(([t, u, x], i) => `<div class="${i && x < 25 ? "weg" : ""}"><b>${x} %</b><span>${t}</span><small>${u}</small></div>`).join("")}</div>
+            <p class="fein">Was beim Kick-off klar war, geht auf dem Weg verloren. Meist zuerst die Geschichte, mit der wir uns vom Wettbewerb abheben. Übrig bleibt der Preis.</p></div>`;
+        })()
+      : "";
     app.innerHTML = `
       <div class="top"><button class="zurueck" data-go="#markt" aria-label="Zurück">←</button><span class="lab">Kaskade · ohne Personenbezug</span></div>
       <h1>Kommen unsere Botschaften an?</h1>
+      ${stille}
       <div class="chips">${["4", "13"].map((w) => `<button data-w="${w}" class="${String(k.zeitraum.wochen) === w ? "an" : ""}">${w === "4" ? "4 Wochen" : "Quartal"}</button>`).join("")}</div>
       ${
         k.botschaften.length
@@ -356,9 +374,9 @@ export default {
             ? `<p>Zuversichtlich ${Math.round((s.zuversichtlich / s.basis) * 100)} % · abwartend ${Math.round((s.abwartend / s.basis) * 100)} % · verärgert ${Math.round((s.veraergert / s.basis) * 100)} %</p><p class="fein">aus ${s.basis} Gesprächen mit erkennbarer Stimmung</p>`
             : zu
         }</div>
-        <div class="box"><span class="lab">Weitergaben an Abteilungen</span>${
+        <div class="box dunkel"><span class="lab">Neue interne Leads</span>${
           d.weitergaben.length
-            ? `<div class="liste">${d.weitergaben.map((w) => `<div class="zeile"><i>${w.anzahl}</i><div><b>${esc(w.an)}</b></div></div>`).join("")}</div>`
+            ? `<div class="leads">${d.weitergaben.map((w) => `<div><b>${w.anzahl}</b><span>an ${esc(w.an)}</span></div>`).join("")}</div><p class="fein">Brückenschlag: Was der Außendienst hört, landet bei der Abteilung, die es lösen kann.</p>`
             : zu
         }</div>
       </div>`

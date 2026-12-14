@@ -16,7 +16,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612150017";
+} from "../kern.js?v=202612150046";
 
 export default {
   async termin() {
@@ -255,6 +255,7 @@ export default {
         <div class="k-legende"><span class="m-a">Wer</span><span class="m-s">Stimmung</span><span class="m-f">Fakt</span><span class="m-h">Vermutung</span><span class="m-w">Wörtlich</span><span class="m-u">Überraschung</span></div></div>`
           : ""
       }
+      ${erzaehlKarte(k.bausteine)}
       ${fragen.map(frage).join("")}
       ${k.einstieg_erkannt ? `<div class="k-ok"><i>✓</i><span>Dein vorgemerkter Einstieg hat stattgefunden. Nur du siehst das.</span></div>` : ""}
       ${zusageOk.map((z) => `<div class="k-ok"><i>✓</i><span>Zusage erkannt: ${esc(z.was)} bis ${esc(datumLang(z.faellig))} steht im Kalender.</span></div>`).join("")}
@@ -312,6 +313,21 @@ export default {
 };
 
 /** Transkript mit Markierungen: wer, Stimmung, Fakt, Vermutung, Wörtliches, Überraschung, Zusage (aus den geprüften Zitaten). */
+// Erzähl-Coach (Konzept „Erzählen lernen“): welche der acht Bausteine im Diktat stecken. Nur für die Person selbst,
+// keine Note. Fehlt etwas Wichtiges, eine Einladung für das nächste Mal, keine Pflicht.
+function erzaehlKarte(b) {
+  if (!b || !Array.isArray(b.bausteine)) return "";
+  const n = b.anzahl ?? b.bausteine.filter((x) => x.da).length;
+  return `
+      <div class="k-karte k-erzaehl">
+        <div class="t">Erzählen · nur für dich</div>
+        <div class="k-erz-kopf"><b>${n}</b><span>von 8 Bausteinen drin</span></div>
+        <div class="k-erz-balken" aria-hidden="true">${b.bausteine.map((x) => `<i class="${x.da ? "da" : ""}"></i>`).join("")}</div>
+        <div class="k-erz-liste">${b.bausteine.map((x) => `<span class="${x.da ? "da" : ""}">${x.da ? "✓ " : ""}${esc(x.titel)}</span>`).join("")}</div>
+        ${b.frage && n < 8 ? `<p class="k-erz-noch"><b>Erzähl noch kurz:</b> ${esc(b.frage.text)}</p><p class="fein">Fürs nächste Diktat. Je besser erzählt wird, desto weniger fragt der Companion nach.</p>` : `<p class="fein">Gut erzählt. Hier muss der Companion kaum nachfragen.</p>`}
+      </div>`;
+}
+
 function markiere(text, k) {
   const b = k.bericht || {};
   const spannen = [];

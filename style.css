@@ -2378,6 +2378,157 @@ html[data-look="nacht"] :is(input, textarea, select) {
   color: inherit;
 }
 
+/* Erzähl-Coach nach dem Diktat */
+.k-erzaehl .k-erz-kopf {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+.k-erzaehl .k-erz-kopf b {
+  font:
+    800 44px/1 "Barlow Condensed",
+    sans-serif;
+  color: var(--bl);
+}
+.k-erzaehl .k-erz-kopf span {
+  font-weight: 600;
+}
+.k-erz-balken {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.k-erz-balken i {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.k-erz-balken i.da {
+  background: var(--bl);
+}
+.k-erz-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.k-erz-liste span {
+  font-size: 13px;
+  padding: 4px 9px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  color: var(--mu);
+}
+.k-erz-liste span.da {
+  border-color: #2f6b3a;
+  color: #2f6b3a;
+  font-weight: 600;
+}
+.k-erz-noch {
+  margin: 6px 0 2px;
+}
+
+/* Sprint-Gespräch im Quartalsbrief */
+.sprint {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.sprint > div {
+  background: var(--w);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--bl);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.sprint b {
+  display: block;
+  font:
+    800 19px/1.1 "Barlow Condensed",
+    sans-serif;
+  text-transform: uppercase;
+}
+.sprint small {
+  color: var(--mu);
+  font-size: 12px;
+}
+.sprint p {
+  margin: 6px 0 0;
+}
+
+/* Stille Post auf einen Blick */
+.stille {
+  background: var(--dunkel);
+  color: #fff;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 10px 0 14px;
+}
+.stille .lab {
+  color: #ff8a8a;
+}
+.stille .fein {
+  color: #bbb;
+  margin: 10px 0 0;
+}
+.stille-kette {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.stille-kette div {
+  background: #1f1f1f;
+  border-radius: 8px;
+  padding: 8px 6px;
+  text-align: center;
+  border-top: 4px solid #2f6b3a;
+}
+.stille-kette div.weg {
+  border-top-color: var(--bl);
+  opacity: 0.85;
+}
+.stille-kette b {
+  display: block;
+  font:
+    800 24px/1 "Barlow Condensed",
+    sans-serif;
+}
+.stille-kette span {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.stille-kette small {
+  display: block;
+  font-size: 11px;
+  color: #aaa;
+}
+
+/* Neue interne Leads im Insight-Cockpit */
+.leads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 8px 0;
+}
+.leads div {
+  display: flex;
+  flex-direction: column;
+}
+.leads b {
+  font:
+    800 34px/1 "Barlow Condensed",
+    sans-serif;
+  color: #ff8a8a;
+}
+.leads span {
+  font-size: 13px;
+}
+
 /* Klick-Demo */
 .demo-band{position:fixed;top:0;left:0;right:0;z-index:9999;padding:calc(env(safe-area-inset-top) + 2px) 8px 3px;background:#111;color:#fff;font:600 11px/1.3 Barlow,system-ui,sans-serif;text-align:center;letter-spacing:.02em;pointer-events:none}
 body{padding-top:18px}

@@ -14,7 +14,7 @@ import {
   impulsKarte,
   nav,
   zeigeNav,
-} from "../kern.js?v=202612150017";
+} from "../kern.js?v=202612150046";
 
 export default {
   async feld() {
@@ -314,7 +314,7 @@ export default {
       <h1>${pid ? esc(d.fuer) : "Dein Quartal"}</h1>
       <p class="fein">Feld ${esc(b.feld)} · ${b.termine} passende Termine</p>
       <div class="liste brief">
-        <div class="zeile"><i>Commitment</i><div><b>${esc(b.ziel)}</b><small>Stufe von ${zahl(b.ergebnis.start)} auf ${zahl(b.ergebnis.jetzt)}, Ziel ${zahl(b.ergebnis.ziel)}</small></div></div>
+        <div class="zeile"><i>Quartalsziel</i><div><b>${esc(b.ziel)}</b><small>Stufe von ${zahl(b.ergebnis.start)} auf ${zahl(b.ergebnis.jetzt)}, Ziel ${zahl(b.ergebnis.ziel)}</small></div></div>
         <div class="zeile"><i>Verhalten</i><div><b>Angesprochen in ${pz(b.verhalten.angesprochen)} der Termine</b><small>erste Hälfte ${pz(b.verhalten.angesprochen_anfang)}, zweite Hälfte ${pz(b.verhalten.angesprochen_ende)}</small></div></div>
         <div class="zeile"><i>Wirkung</i><div><b>Wenn angesprochen: Zusage in ${pz(b.wirkung.mit_ansprache)}</b><small>aus ${b.wirkung.basis_mit} ${b.wirkung.basis_mit === 1 ? "Termin" : "Terminen"} · ohne Ansprache ${pz(b.wirkung.ohne_ansprache)} aus ${b.wirkung.basis_ohne}</small></div></div>
         <div class="zeile"><i>Selbstbild</i><div><b>${b.selbstbild.anfang === null ? "noch keine Einschätzung" : `von ${b.selbstbild.anfang} auf ${b.selbstbild.ende ?? b.selbstbild.anfang} von 10`}</b><small>eigene Einschätzung</small></div></div>
@@ -324,6 +324,12 @@ export default {
       <div class="vier-felder" role="img" aria-label="Einordnung: ${esc(b.einordnung.titel)}"><span class="achse y">Wirkung</span>${feld4}<span class="achse x">Wie oft angesprochen</span></div>
       <div class="box"><span class="lab">${esc(b.einordnung.titel)}</span><p>${esc(b.einordnung.erklaerung)}</p><p><b>Vorschlag:</b> ${esc(b.vorschlag)}</p></div>
       <div class="box kante warn"><p><b>${esc(b.warnung)}</b></p></div>
-      <p class="fein">Die Person entscheidet, die Führungskraft fragt. Erst das Selbstbild, dann die Belege.</p>`;
+      <span class="lab">Das Sprint-Gespräch · 45 Minuten</span>
+      <div class="sprint">
+        <div><b>1 · Rückblick</b><small>15 Minuten</small><p>Erst das Selbstbild, dann die Belege. Was hat gewirkt, was nicht? Gemeinsam besprochen, nicht vorgelesen.</p></div>
+        <div><b>2 · Auswahl</b><small>15 Minuten</small><p>Aus dem Feld-Katalog, mit dem, was im eigenen Team gerade wirkt, und den Signalen aus den Diktaten.</p></div>
+        <div><b>3 · Nächster Sprint</b><small>15 Minuten</small><p>Höchstens zwei Quartalsziele werden Felder. Ziel und erster Schritt stehen sofort im Companion.</p></div>
+      </div>
+      <p class="fein">Die Person entscheidet, die Führungskraft fragt. Der Brief liefert Fakten, die Bewertung bleibt im Gespräch. Nicht für Beurteilung, Ranking oder Gehaltsgespräch.</p>`;
   },
 };
