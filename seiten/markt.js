@@ -1,4 +1,4 @@
-import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612141658";
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612142251";
 
 export default {
   // Zentrale (R6, Konzept-Folien 5, 6, 10): Signal aus dem Feld, Frage der Geschäftsführung, Weiche, Antworten, Thema des Quartals.

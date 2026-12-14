@@ -8,7 +8,13 @@
       localStorage.setItem("demo-look-v", "rot1");
     }
   } catch {}
-  const D = window.DEMO_DATEN;
+  const ALLE = window.DEMO_DATEN;
+  // Zwei Welten in einer Demo: „k-…“ = Geschichte Krämer, sonst die breite Demo-Welt
+  const welt = (n) => {
+    if (!ALLE.welten) return ALLE;
+    const w = n && n.startsWith("k-") ? ALLE.welten.k : ALLE.welten.a;
+    return Object.assign({}, w, { anon: ALLE.anon });
+  };
   const echtesFetch = window.fetch.bind(window);
   const LS = "companion-demo-nutzer";
   const SS = "companion-demo-kontakte";
@@ -55,7 +61,7 @@
 
   function finde(daten, pfad) {
     if (pfad in daten) return daten[pfad];
-    if (pfad in D.anon) return D.anon[pfad];
+    if (pfad in ALLE.anon) return ALLE.anon[pfad];
     const ohne = pfad.split("?")[0];
     if (ohne in daten) return daten[ohne];
     if (ohne === "/api/wissen") {
@@ -67,10 +73,13 @@
 
   async function demo(pfad, methode, body) {
     const n = nutzer();
+    let D = welt(n);
+    const rolleOhneWelt = (x) => (x || "").replace(/^k-/, "");
     if (pfad === "/api/demo-benutzer" || pfad === "/api/zugang" || pfad === "/api/status")
       return antwort(200, D.anon[pfad]);
     if (pfad === "/api/login" && methode === "POST") {
       const b = JSON.parse(body || "{}");
+      D = welt(b.benutzer);
       if (!D.nutzer[b.benutzer]) return antwort(400, { fehler: "Diese Person gibt es in der Demo nicht." });
       setzeNutzer(b.benutzer);
       return antwort(200, { ok: true });
@@ -184,7 +193,7 @@
         return antwort(200, { ok: true });
       }
       if (methode === "GET") {
-        const t = ausPhase(n, pfad);
+        const t = ausPhase(rolleOhneWelt(n), pfad);
         if (t !== undefined) return antwort(200, t);
       }
     }
@@ -316,7 +325,7 @@
   addEventListener("DOMContentLoaded", () => {
     const band = document.createElement("div");
     band.className = "demo-band";
-    band.textContent = D.band || "Klick-Demo · erfundene Daten · nichts wird gespeichert";
+    band.textContent = ALLE.band || "Klick-Demo · erfundene Daten · nichts wird gespeichert";
     document.body.appendChild(band);
   });
 })();
