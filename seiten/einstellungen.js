@@ -1,4 +1,4 @@
-import { ROLLE, api, app, datum, esc, fehlerBox, setzeModule, zeigeNav } from "../kern.js?v=202612142350";
+import { ROLLE, api, app, datum, esc, fehlerBox, setzeModule, zeigeNav } from "../kern.js?v=202612150017";
 
 export default {
   async einstellungen() {

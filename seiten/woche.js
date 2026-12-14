@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, api, app, datum, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612142350";
+import { ROLLE, SEITEN, api, app, datum, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612150017";
 
 export default {
   async woche() {
