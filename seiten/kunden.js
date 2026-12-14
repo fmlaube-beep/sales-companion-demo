@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, THEMA, api, app, datum, esc, feldFrage, nav, zeigeNav } from "../kern.js?v=202612141609";
+import { ROLLE, SEITEN, THEMA, api, app, datum, esc, nav, zeigeNav } from "../kern.js?v=202612141658";
 
 export default {
   // Kunden (R4-06): kein zweites CRM. Oben die Suche über alle Kunden, darunter nur, was heute zählt.
@@ -181,31 +181,24 @@ export default {
     );
   },
 
+  // Kundenkarte vor dem Termin (R6, Konzept-Folien 1, 7, 11): höchstens drei Karten, in 20 Sekunden erfasst.
   async vorbereiten(id) {
     zeigeNav("#kunden");
-    const [k, feldAntwort, woche] = await Promise.all([
-      api(`/api/kunden/${id}`),
-      api("/api/feld").catch(() => ({ feld: null })),
-      api("/api/woche").catch(() => ({ tagebuch: [] })),
-    ]);
-    const v = k.vorbereitung;
-    const versuch = woche.tagebuch.find((t) => Date.now() - new Date(t.datum).getTime() < 14 * 86400000);
-    const f = feldAntwort.feld;
-    const ART = { feld: "Dein Feld", zusage: "Zusage", klaeren: "Offen", signal: "Nachhaken" };
-    const feldPunkt = v.punkte.find((p) => p.art === "feld");
+    const k = await api(`/api/kunden/${id}`);
+    const besuch = (k.kontakte || []).length + 1;
+    const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    const karte = (x) => `
+      <div class="k-karte ${x.ton === "hell" ? "" : esc(x.ton)}">
+        <div class="t">${esc(x.titel)}</div>
+        ${x.frage ? `<div class="k-frage">${esc(x.frage)}</div>` : ""}
+        ${x.text ? `<p>${esc(x.text)}</p>` : ""}
+      </div>`;
     app.innerHTML = `
-      <div class="top"><button class="zurueck" data-go="#kunde/${esc(id)}" aria-label="Zurück">←</button><span class="lab">Vor dem Termin</span></div>
+      <div class="top"><button class="zurueck" data-go="#kunden" aria-label="Zurück">←</button><span class="lab">Heute ${esc(uhr)} · Kundenkarte${besuch > 1 ? ` · Besuch ${besuch}` : ""}</span></div>
       <h1>${esc(k.name)}</h1>
-      ${v.einstieg ? `<div class="box kante"><span class="lab">Einstieg</span><p><b>${esc(v.einstieg.text)}</b></p><p class="fein">${esc(v.einstieg.beleg)}</p></div>` : `<div class="box"><span class="lab">Erster Termin</span><p>Noch kein bestätigter Bericht zu diesem Kunden. Hör gut zu, wer was entscheidet.</p></div>`}
-      <div class="liste">${v.punkte.map((p) => `<div class="zeile ${p.art === "feld" ? "feld" : ""}"><i class="${p.art === "klaeren" ? "typ-OFFEN" : p.art === "feld" ? "typ-SIGNAL" : ""}">${ART[p.art] || ""}</i><div><b>${esc(p.text)}</b><small>${esc(p.beleg)}</small></div></div>`).join("") || `<p class="fein">Nichts Offenes. Gute Ausgangslage.</p>`}</div>
-      ${v.wissen.length ? `<div class="liste">${v.wissen.map((w) => `<div class="zeile"><i class="typ-FAKT">Fakt</i><div><b>${esc(w.text)}</b><small>${esc(w.beleg)}</small></div></div>`).join("")}</div>` : ""}
-      ${f ? `<div class="box kante"><span class="lab">Dein Feld heute</span><p class="zitat-gross">${esc(feldFrage(f))}</p></div>` : ""}
-      ${versuch ? `<div class="box"><span class="lab">Dein Versuch aus dem Wochenrückblick · nur für dich</span><p><b>${esc(versuch.text)}</b></p></div>` : ""}
-      ${f && feldPunkt ? `<button class="knopf leer" id="impuls">Impuls fürs Auto ansehen</button>` : ""}
-      ${k.themen.some((t) => ["wettbewerb", "budget"].includes(t.thema)) ? `<button class="knopf leer" id="einwand">Einwand-Hilfe: Preis und Wettbewerb</button>` : ""}
-      <button class="knopf dunkel" id="erzaehlen">Nach dem Termin erzählen</button>`;
-    app.querySelector("#impuls")?.addEventListener("click", () => (location.hash = `#impuls/${id}`));
-    app.querySelector("#einwand")?.addEventListener("click", () => (location.hash = "#wissen/Preis"));
+      ${(k.karte || []).map(karte).join("")}
+      <button class="knopf blau" id="erzaehlen">Nach dem Termin erzählen ●</button>
+      <button class="knopf leer" data-go="#kunde/${esc(id)}">Ganze Kundenkarte</button>`;
     app.querySelector("#erzaehlen").addEventListener("click", async () => {
       const r = await api("/api/kontakte", { method: "POST", body: JSON.stringify({ kunde_id: id }) });
       location.hash = `#diktat/${r.id}`;

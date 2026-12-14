@@ -25,7 +25,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612141609";
+} from "../kern.js?v=202612141658";
 
 // Gründe aus /api/entra/rueckkehr (#anmelden/<grund>), in einfachen Worten
 const ANMELDE_FEHLER = {
@@ -161,7 +161,11 @@ export default {
       return;
     }
     if (ROLLE === "geschaeftsfuehrung") {
-      location.hash = MODULE.includes("marktbild") ? "#markt" : "#wirkung";
+      location.hash = MODULE.includes("strategie")
+        ? "#zentrale"
+        : MODULE.includes("marktbild")
+          ? "#markt"
+          : "#wirkung";
       return;
     }
     if (ROLLE === "abteilung") {
@@ -178,15 +182,15 @@ export default {
     const pz = f ? feldProzent(f) : null;
     const n = h.naechster;
     app.innerHTML = `
-      <div class="top"><span class="lab">Heute · ${esc(new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }))}</span><span class="av">${esc(kuerzel(ich.name))}</span></div>
+      <div class="top"><span class="lab">Heute · ${esc(new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }))}</span><a class="av av-link" href="#abmelden" title="Abmelden" aria-label="Abmelden">${esc(kuerzel(ich.name))}</a></div>
       <div class="saison">
         <span class="lab">Saison ${esc(q)} · Woche ${f ? f.woche : "–"} von 13</span>
         ${
           f
             ? `<div class="wert"><em>${pz === null ? "–" : pz}</em><span>Prozent<br>Ziel 70</span></div>
-               <h2>Feld: ${esc(f.name)}</h2>
+               <h2>Fokus: ${esc(f.name)}</h2>
                <div class="segmente">${Array.from({ length: 13 }, (_, i) => `<i class="${i < f.woche ? "an" : ""}"></i>`).join("")}</div>`
-            : `<h2>Noch kein Feld</h2><p class="fein">Das legst du mit deiner Führungskraft im 1:1 fest.</p>`
+            : `<h2>Noch kein Fokus</h2><p class="fein">Den legst du mit deiner Führungskraft im 1:1 fest.</p>`
         }
       </div>
       <div class="kacheln">
@@ -226,16 +230,16 @@ export default {
         box.querySelector("#jetzt-senden").addEventListener("click", () => sendeWartende());
       })
       .catch(() => {});
-    // Abwanderungs-Signale: Kunden, die leiser werden
-    api("/api/kunden")
+    // Heute wichtig (R6): Kunden mit Grund, Antippen öffnet die Kundenkarte vor dem Termin
+    api("/api/kunden?heute=1")
       .then((kunden) => {
         const box = app.querySelector("#leiser");
-        const a = kunden.filter((k) => k.achtung?.stufe === "achtung").slice(0, 3);
-        if (!box || !a.length) return;
-        box.innerHTML = `<span class="lab">Wird leiser</span><div class="liste">${a
+        if (!box || !kunden.length) return;
+        box.innerHTML = `<span class="lab">Heute wichtig · Kundenkarte vor dem Termin</span><div class="liste">${kunden
+          .slice(0, 5)
           .map(
             (k) =>
-              `<button class="eintrag" data-leiser="${esc(k.id)}"><div><b>${esc(k.name)}</b><small>${esc(k.achtung.gruende.join(" · "))}</small></div><span class="marke b">Achtung</span></button>`,
+              `<button class="eintrag" data-leiser="${esc(k.id)}"><div><b>${esc(k.name)}</b><small><span class="grund">${esc([k.heute_grund, ...(k.achtung?.stufe === "achtung" ? k.achtung.gruende : [])].filter((x, i, a) => x && a.indexOf(x) === i).join(" · "))}</span></small></div><span class="marke b">Karte</span></button>`,
           )
           .join("")}</div>`;
         box
@@ -254,7 +258,7 @@ export default {
             .slice(0, 4)
             .map(
               (x) =>
-                `<div class="hinweis" data-h="${esc(x.id)}"><button class="eintrag" data-kunde="${esc(x.kunde_id || "")}"><div><b>${esc(x.kunde || "Kunde")}</b><small>${esc(x.grund)} · ${datum(x.datum)}${x.status === "angenommen" ? " · übernommen" : ""}${x.an_team ? ` · an ${esc(x.an_team)}` : ""}${x.ueberfaellig ? ` · <span class="ueberf">Antwort war bis ${esc(x.faellig)} fällig</span>` : x.faellig && x.status === "neu" ? ` · bis ${esc(x.faellig)}` : ""}</small></div><span class="marke ${x.dringlichkeit === "hoch" ? "b" : "m"}">${x.dringlichkeit === "hoch" ? "Wichtig" : "Hinweis"}</span></button><div class="chips">${(x.status === "angenommen" ? ["Termin vereinbart", "Angebot geschickt", "Kein Bedarf", "Erledigt"] : ["Übernehme ich", "Erledigt"]).map((r) => `<button data-rm="${r}">${r}</button>`).join("")}</div></div>`,
+                `<div class="hinweis" data-h="${esc(x.id)}"><button class="eintrag" data-kunde="${esc(x.kunde_id || "")}"><div><b>${esc(x.kunde || "Kunde")}</b><small>${esc(x.grund)} · ${datum(x.datum)}${x.status === "angenommen" ? " · übernommen" : ""}${x.an_team ? ` · an ${esc(x.an_team)}` : ""}${x.ueberfaellig ? ` · <span class="ueberf">Antwort war bis ${esc(x.faellig)} fällig</span>` : x.faellig && x.status === "neu" ? ` · bis ${esc(x.faellig)}` : ""}</small></div><span class="marke ${x.dringlichkeit === "hoch" ? "b" : "m"}">${x.dringlichkeit === "hoch" ? "Wichtig" : "Hinweis"}</span></button><div class="chips">${(x.status === "angenommen" ? ["Termin vereinbart", "Angebot geschickt", "Kein Bedarf", "Erledigt"] : ["Übernehme ich", "Termine frei", "Erledigt"]).map((r) => `<button data-rm="${r}">${r}</button>`).join("")}</div><form class="termine-frei" hidden><input class="eingabe" name="zusatz" maxlength="80" placeholder="Frei am 12.03. oder 19.03." required minlength="5"><button class="knopf dunkel">Dem Verkäufer schicken</button></form></div>`,
             )
             .join("")}</div>`;
         box
@@ -264,7 +268,26 @@ export default {
           );
         box?.querySelectorAll("[data-rm]").forEach((b) =>
           b.addEventListener("click", async () => {
-            await api(`/api/hinweise/${b.closest("[data-h]").dataset.h}`, {
+            const h = b.closest("[data-h]");
+            // „Termine frei“ (R6): freie Termine stehen danach auf der Kundenkarte des Verkäufers
+            if (b.dataset.rm === "Termine frei") {
+              const f = h.querySelector(".termine-frei");
+              f.hidden = false;
+              f.querySelector("input").focus();
+              f.onsubmit = async (e) => {
+                e.preventDefault();
+                await api(`/api/hinweise/${h.dataset.h}`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    rueckmeldung: "Termine frei",
+                    zusatz: new FormData(f).get("zusatz"),
+                  }),
+                });
+                SEITEN.heute();
+              };
+              return;
+            }
+            await api(`/api/hinweise/${h.dataset.h}`, {
               method: "POST",
               body: JSON.stringify({ rueckmeldung: b.dataset.rm }),
             });

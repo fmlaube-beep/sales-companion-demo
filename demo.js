@@ -73,8 +73,15 @@
       const b = JSON.parse(body || "{}");
       if (!D.nutzer[b.benutzer]) return antwort(400, { fehler: "Diese Person gibt es in der Demo nicht." });
       setzeNutzer(b.benutzer);
-      speichereEigene({});
       return antwort(200, { ok: true });
+    }
+    if (pfad === "/api/demo/zuruecksetzen") {
+      try {
+        sessionStorage.removeItem("kr-phase");
+        sessionStorage.removeItem("kr-kontakte");
+        sessionStorage.removeItem(SS);
+      } catch {}
+      return antwort(200, { entfernt: { termine: 3, vereinbarungen: 0 } });
     }
     if (pfad === "/api/logout") {
       setzeNutzer(null);
@@ -83,6 +90,104 @@
     if (!n || !D.nutzer[n]) return antwort(401, { fehler: "Bitte zuerst anmelden." });
     const daten = D.nutzer[n];
     const mine = eigene();
+
+    // ---------- Krämer-Geschichte: Antworten je Phase (0 Start … 4 nach Besuch 3) ----------
+    if (D.phasen) {
+      const ph = () => {
+        try {
+          return Number(sessionStorage.getItem("kr-phase") || "0");
+        } catch {
+          return 0;
+        }
+      };
+      const setzePh = (x) => {
+        try {
+          if (x > ph()) sessionStorage.setItem("kr-phase", String(x));
+        } catch {}
+      };
+      const lokal = () => {
+        try {
+          return JSON.parse(sessionStorage.getItem("kr-kontakte") || "{}");
+        } catch {
+          return {};
+        }
+      };
+      const speichereLokal = (m) => {
+        try {
+          sessionStorage.setItem("kr-kontakte", JSON.stringify(m));
+        } catch {}
+      };
+      const erledigt = () => (ph() >= 4 ? 3 : ph() >= 2 ? 2 : ph() >= 1 ? 1 : 0);
+      const idZuNr = Object.fromEntries(Object.entries(D.kontakte).map(([nr, v]) => [v.id, Number(nr)]));
+      const L = lokal();
+      const ausPhase = (rolle, p) => {
+        for (let x = ph(); x >= 0; x--) {
+          const t = D.phasen["P" + x]?.[rolle]?.[p];
+          if (t !== undefined) return t;
+        }
+        return undefined;
+      };
+      const km = pfad.match(/^\/api\/kontakte\/([^/?]+)(?:\/(diktat|bestaetigen|fragen)(?:\/([^/?]+))?)?$/);
+      if (methode === "GET" && km && !km[2] && (L[km[1]] || idZuNr[km[1]])) {
+        const eintrag = L[km[1]];
+        if (eintrag && !eintrag.bestaetigt) return antwort(200, eintrag.k);
+        const nr = eintrag ? eintrag.nr : idZuNr[km[1]];
+        if (erledigt() < nr)
+          return antwort(200, {
+            id: km[1], art: "Folgetermin", zeit: new Date().toISOString(), zustand: "created", fehlercode: null, bericht: null, eigen: true,
+            kunde_id: D.kunde_kraemer, kunde: "Hochbau Krämer GmbH", transkript: null, erkenntnisse: [], zusagen: [], fragen: [], weitergegeben: [], crm: null,
+          });
+        const t = ausPhase("lukas", "/api/kontakte/" + D.kontakte[nr].id);
+        return t ? antwort(200, { ...t, id: km[1] }) : antwort(404, { fehler: "Nicht enthalten." });
+      }
+      if (methode === "POST" && pfad === "/api/kontakte") {
+        const b = JSON.parse(body || "{}");
+        if (b.kunde_id === D.kunde_kraemer) {
+          const nr = Math.min(3, erledigt() + 1);
+          return antwort(200, { id: D.kontakte[nr].id });
+        }
+      }
+      if (methode === "POST" && km && km[2] === "diktat" && idZuNr[km[1]] !== undefined) {
+        let b = {};
+        try {
+          b = JSON.parse(body || "{}");
+        } catch {}
+        const m = /^kraemer([123])$/.exec(b.beispiel || "");
+        if (m) {
+          const nr = Number(m[1]);
+          L[km[1]] = { nr, bestaetigt: false, k: { ...kopie(D.kontakte[nr].vorher), id: km[1], zeit: new Date().toISOString() } };
+          speichereLokal(L);
+          await new Promise((r) => setTimeout(r, 1800));
+          return antwort(200, { ok: true });
+        }
+      }
+      if (methode === "POST" && km && km[2] === "fragen" && L[km[1]]) {
+        const b = JSON.parse(body || "{}");
+        const f = (L[km[1]].k.fragen || []).find((x) => x.id === km[3]);
+        if (f) {
+          if (b.antwort !== undefined) f.antwort = b.antwort;
+          if (b.ueberspringen) f.uebersprungen = true;
+          if (b.bewertung) f.bewertung = b.bewertung;
+        }
+        speichereLokal(L);
+        return antwort(200, { ok: true });
+      }
+      if (methode === "POST" && km && km[2] === "bestaetigen" && L[km[1]]) {
+        L[km[1]].bestaetigt = true;
+        speichereLokal(L);
+        setzePh(L[km[1]].nr === 2 ? 2 : L[km[1]].nr === 3 ? 4 : L[km[1]].nr);
+        return antwort(200, { ok: true });
+      }
+      // Spezialist meldet Termine, Geschäftsführung legt das Thema fest: Phase 3
+      if (methode === "POST" && (/^\/api\/hinweise\//.test(pfad) || pfad === "/api/themen")) {
+        if (ph() === 2) setzePh(3);
+        return antwort(200, { ok: true });
+      }
+      if (methode === "GET") {
+        const t = ausPhase(n, pfad);
+        if (t !== undefined) return antwort(200, t);
+      }
+    }
     const m = pfad.match(/^\/api\/kontakte\/([^/?]+)(?:\/(diktat|bestaetigen|fragen)(?:\/([^/?]+))?)?/);
 
     if (methode === "GET") {
@@ -211,7 +316,7 @@
   addEventListener("DOMContentLoaded", () => {
     const band = document.createElement("div");
     band.className = "demo-band";
-    band.textContent = "Klick-Demo · erfundene Daten · nichts wird gespeichert";
+    band.textContent = D.band || "Klick-Demo · erfundene Daten · nichts wird gespeichert";
     document.body.appendChild(band);
   });
 })();

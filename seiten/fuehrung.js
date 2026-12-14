@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, api, app, datum, demoResetKnopf, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612141609";
+import { ROLLE, SEITEN, api, app, datum, demoResetKnopf, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612141658";
 
 export default {
   async team(wochen = "4") {
@@ -107,7 +107,15 @@ export default {
     app.innerHTML = `
       <div class="top"><button class="zurueck" data-go="#team" aria-label="Zurück">←</button><span class="lab">Coaching-Brief · nur für euch beide</span></div>
       <h1>${esc(b.person)}</h1>
-      <p class="fein">Feld ${esc(b.feld.name)} · Freigabe bis ${datum(b.freigabe_bis)}</p>
+      <p class="fein">Fokus ${esc(b.feld.name)} · freigegeben von ${esc(b.person.split(" ")[0])} bis ${datum(b.freigabe_bis)}</p>
+      ${
+        b.zehn
+          ? `<div class="k-karte rot"><div class="t">Gesprächsvorbereitung · freigegeben von ${esc(b.person.split(" ")[0])}</div><div class="wert"><em style="font-size:56px">${b.zehn.jetzt} von 10</em></div>
+              <p>Termine mit „${esc(b.feld.name)}“. Im ${esc(new Date(b.zehn.start_datum).toLocaleDateString("de-DE", { month: "long" }))} ${b.zehn.start} von 10.</p></div>
+             <p class="fein">Gezählt aus ${esc(/[sxzß]$/.test(b.person.split(" ")[0]) ? b.person.split(" ")[0] + "’" : b.person.split(" ")[0] + "s")} eigenen, bestätigten Diktaten, nur wo es im Diktat steht.</p>
+             <div class="k-karte dunkel"><div class="t">Frage fürs Gespräch</div><p>„${esc(r.frage)}“</p></div>`
+          : ""
+      }
       <div class="drei">
         <div><span class="lab">Start</span><b>${zahl(r.verlauf.start)}</b></div>
         <div><span class="lab">Jetzt</span><b>${zahl(r.verlauf.jetzt)}</b></div>

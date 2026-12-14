@@ -37,6 +37,7 @@ export let ROLLE = null; // aus /api/ich, für die Navigation
 export let MODULE = []; // eingeschaltete Ausbau-Module des Mandanten (Migration 0011)
 export const FUEHRUNG = ["fuehrung", "vertriebsleitung"];
 export const SYM = {
+  tagebuch: '<rect x="5" y="4" width="14" height="16" rx="1"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   heute: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>',
   kunden: '<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/>',
   coach:
@@ -77,6 +78,7 @@ export function zeigeNav(aktiv) {
           ]
         : ROLLE === "geschaeftsfuehrung"
           ? [
+              ...(MODULE.includes("strategie") ? [["#zentrale", "Zentrale", "strategie"]] : []),
               ["#wirkung", "Wirkung", "markt"],
               ...(MODULE.includes("marktbild") || MODULE.includes("kaskade")
                 ? [["#markt", "Marktbild", "markt"]]
@@ -97,7 +99,7 @@ export function zeigeNav(aktiv) {
                   ["#kunden", "Kunden", "kunden"],
                   ...(ROLLE === "vertriebsleitung"
                     ? [
-                        ...(MODULE.includes("strategie") ? [["#strategie", "Strategie", "strategie"]] : []),
+                        ...(MODULE.includes("strategie") ? [["#zentrale", "Zentrale", "strategie"]] : []),
                         ...(MODULE.includes("marktbild") || MODULE.includes("kaskade")
                           ? [["#markt", "Markt", "markt"]]
                           : []),
@@ -107,11 +109,12 @@ export function zeigeNav(aktiv) {
                   ["#abmelden", "Abmelden", "aus"],
                 ]
               : [
+                  // Wie die Konzept-Wischserie (R6): Heute · Kunden · Fokus · Tagebuch · Wissen; Abmelden über das Kürzel
                   ["#heute", "Heute", "heute"],
                   ["#kunden", "Kunden", "kunden"],
-                  ["#feld", "Coach", "coach"],
+                  ["#feld", "Fokus", "coach"],
+                  ["#tagebuch", "Tagebuch", "tagebuch"],
                   ["#wissen", "Wissen", "wissen"],
-                  ["#abmelden", "Abmelden", "aus"],
                 ]
   )
     .map(

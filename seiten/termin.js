@@ -1,7 +1,6 @@
 import {
   FEHLERTEXT,
   SEITEN,
-  THEMA,
   WARTE,
   api,
   app,
@@ -17,7 +16,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612141609";
+} from "../kern.js?v=202612141658";
 
 export default {
   async termin() {
@@ -165,6 +164,32 @@ export default {
     }
   },
 
+  // Tagebuch (R6, Menüpunkt der Konzept-Wischserie): die eigenen Berichte, nur für dich.
+  async tagebuch() {
+    zeigeNav("#tagebuch");
+    const { berichte } = await api("/api/tagebuch");
+    const ZUSTAND = {
+      confirmed: "Bestätigt",
+      stored: "Bestätigt",
+      routed: "Bestätigt",
+      synced: "Im CRM",
+      questions_open: "Fragen offen",
+      extracted: "Bitte prüfen",
+      matched: "Bitte prüfen",
+    };
+    app.innerHTML = `
+      <div class="k-kopf"><small>Tagebuch · nur für dich</small><h1>Deine Berichte</h1></div>
+      <div class="liste">${
+        berichte
+          .map(
+            (x) =>
+              `<button class="eintrag" data-go="#kontakt/${esc(x.id)}"><div><b>${esc(x.kunde || "Ohne Kunde")}</b><small>${esc(datum(x.datum))}${x.zusammenfassung ? ` · ${esc(x.zusammenfassung)}` : ""}</small></div><span class="marke ${x.fragen_offen ? "b" : "m"}">${esc(x.fragen_offen ? `${x.fragen_offen} ${x.fragen_offen === 1 ? "Frage" : "Fragen"}` : ZUSTAND[x.zustand] || "In Arbeit")}</span></button>`,
+          )
+          .join("") || `<p class="fein">Noch keine Berichte. Nach dem nächsten Termin einfach erzählen.</p>`
+      }</div>
+      <button class="knopf leer" data-go="#woche">Wochenrückblick</button>`;
+  },
+
   async kontakt(id) {
     zeigeNav("#heute");
     const k = await api(`/api/kontakte/${id}`);
@@ -187,78 +212,64 @@ export default {
       app.innerHTML = `${kopf}<h2>Noch kein Bericht</h2>${k.fehlercode ? fehlerBox(FEHLERTEXT[k.fehlercode] || "Beim Verarbeiten ist etwas schiefgegangen.") : ""}<button class="knopf blau" data-go="#diktat/${esc(id)}">Diktat aufnehmen</button>`;
       return;
     }
+    // Nach dem Diktat (R6, Konzept-Folien 2, 3, 8, 12): Transkript markiert, Rückfragen, Bericht mit Beleg.
     const NAME = { FAKT: "Fakt", HYPOTHESE: "Vermutung", OFFEN: "Offen", SIGNAL: "Hinweis" };
     const bestaetigt = k.zustand === "confirmed";
     const weg = new Set(k.erkenntnisse.filter((e) => e.status === "verworfen").map((e) => e.id));
-    const zeile = (e) => `
-      <div class="zeile ${weg.has(e.id) ? "durch" : ""}" data-e="${esc(e.id)}">
-        <i class="typ-${esc(e.typ)}">${NAME[e.typ] || esc(e.typ)}<br><span class="thema">${esc(THEMA[e.thema] || e.thema)}</span></i>
-        <div><b>${esc(e.text)}</b><small>„${esc(e.zitat)}“</small>
-        ${bestaetigt ? "" : `<button class="klein" data-weg="${esc(e.id)}">${weg.has(e.id) ? "Doch behalten" : "Stimmt nicht"}</button>`}</div>
-      </div>`;
     const fragen = k.fragen || [];
+    const n = fragen.length;
+    const minuten = Math.max(1, Math.round((Date.now() - new Date(k.zeit).getTime()) / 60000));
+    const titel = n === 0 ? "Heute keine Rückfragen" : n === 1 ? "Nur eine Frage heute" : `${n} kurze Fragen`;
     const frage = (f, i) => {
+      const fokus = f.luecke === "fokus";
       const beantwortet = f.antwort !== null || f.uebersprungen;
       return `
-      <div class="frage" data-f="${esc(f.id)}">
-        <span class="lab">${f.luecke === "steuerung" ? "Frage der Vertriebsleitung" : `${fragen.length === 1 ? "Eine Frage" : `Frage ${i + 1} von ${fragen.length}`} · bringt Klarheit`}</span>
-        <b>${esc(f.frage)}</b>
-        <small>${esc(f.grund)}</small>
-        ${
-          beantwortet
-            ? `<p class="antwort">${f.uebersprungen ? "Übersprungen" : "Deine Antwort: " + esc(f.antwort)}</p>
-               ${
-                 bestaetigt || f.bewertung
-                   ? f.bewertung
-                     ? `<p class="fein">Danke, die Frage war für dich: ${esc(f.bewertung)}.</p>`
-                     : ""
-                   : `<div class="bewerten"><span class="fein">War die Frage sinnvoll?</span>${["hilfreich", "egal", "nervt"].map((r) => `<button class="klein" data-bew="${r}">${r[0].toUpperCase() + r.slice(1)}</button>`).join("")}</div>`
-               }`
-            : bestaetigt
-              ? `<p class="fein">Nicht beantwortet.</p>`
-              : `<div class="chips">${f.optionen.map((o) => `<button data-antwort="${esc(o)}">${esc(o)}</button>`).join("")}</div>
-                 <button class="klein" data-skip="1">Überspringen</button>`
-        }
+      <div class="k-karte frage" data-f="${esc(f.id)}">
+        <div class="t">${f.luecke === "steuerung" ? "Frage der Zentrale" : `Rückfrage ${i + 1} von ${n}`}${fokus ? " · dein Fokus" : ""}</div>
+        ${fokus ? `<p>${esc(f.frage)}</p>` : `<div class="k-frage" style="font-size:20px">${esc(f.frage)}</div>`}
+        <div class="k-opts">${f.optionen
+          .map(
+            (o) =>
+              `<button data-antwort="${esc(o)}" class="${f.antwort === o ? "an" : ""}" ${beantwortet || bestaetigt ? "disabled" : ""}>${esc(o)}</button>`,
+          )
+          .join(
+            "",
+          )}${beantwortet || bestaetigt ? (f.uebersprungen ? `<span class="fein">Übersprungen</span>` : "") : `<button class="klein" data-skip="1">Überspringen</button>`}</div>
+        ${!fokus ? `<p class="fein" style="margin-top:8px">${esc(f.grund)}</p>` : `<p class="fein" style="margin-top:8px">${esc(f.grund)}</p>`}
       </div>`;
     };
-    app.innerHTML = `${kopf}
-      <h2 class="bericht-titel">${esc(b.zusammenfassung)}</h2>
-      ${fragen.length ? `<div class="fragen">${fragen.map(frage).join("")}</div>` : ""}
+    const heuteIso = new Date().toISOString().slice(0, 10);
+    const zusageOk = (k.zusagen || []).filter((z) => z.faellig && z.faellig >= heuteIso);
+    const zeile = (e) => `
+      <div class="k-zeile ${weg.has(e.id) ? "durch" : ""}" data-e="${esc(e.id)}">
+        <span class="k-tag ${esc(e.typ)}">${NAME[e.typ] || esc(e.typ)}</span>
+        <div style="flex:1"><b>${esc(e.text)}</b><small>„${esc(e.zitat)}“</small>
+        ${bestaetigt ? "" : `<button class="klein" data-weg="${esc(e.id)}">${weg.has(e.id) ? "Doch behalten" : "Stimmt nicht"}</button>`}</div>
+      </div>`;
+    app.innerHTML = `
+      <div class="top"><button class="zurueck" data-go="#tagebuch" aria-label="Zurück">←</button><span class="lab">${esc(k.kunde || "Termin")} · ${datum(k.zeit)}</span></div>
+      <div class="k-kopf"><small>Nach deinem Diktat · vor ${minuten} Min.</small><h1>${bestaetigt ? "Dein Bericht" : titel}</h1></div>
       ${
-        k.bausteine
-          ? `<div class="bausteine-box"><span class="lab">Erzählen lernen</span><h3>${k.bausteine.anzahl} von 8 Bausteinen</h3>
-              <div class="bausteine">${k.bausteine.bausteine.map((x) => `<span class="${x.da ? "da" : ""}">${esc(x.titel)}</span>`).join("")}</div>
-              ${
-                k.bausteine.frage && !bestaetigt
-                  ? `<div class="ergaenzen"><span class="lab">Magst du noch ergänzen?</span><b>„${esc(k.bausteine.frage.text)}“</b><div class="chips"><button id="ergaenzen">Erzählen</button><button id="heute-nicht">Heute nicht</button></div></div>`
-                  : k.bausteine.frage
-                    ? ""
-                    : `<p class="fein">Alles drin. Je vollständiger du erzählst, desto weniger fragt die App nach.</p>`
-              }</div>`
+        k.transkript
+          ? `<div class="k-karte"><div class="t">Aus deinem Diktat</div><div class="k-transkript">${markiere(k.transkript, k)}</div>
+        <div class="k-legende"><span class="m-a">Wer</span><span class="m-s">Stimmung</span><span class="m-f">Fakt</span><span class="m-h">Vermutung</span><span class="m-w">Wörtlich</span><span class="m-u">Überraschung</span></div></div>`
           : ""
       }
-      ${b.verworfen ? `<p class="fein">${b.verworfen} Aussage${b.verworfen === 1 ? "" : "n"} ohne passenden Beleg weggelassen.</p>` : ""}
-      ${b.stimmung?.zitat ? `<div class="box blau"><span class="lab">Stimmung · ${esc(b.stimmung.label)}</span><p class="fein">„${esc(b.stimmung.zitat)}“</p></div>` : ""}
-      <div class="liste">${k.erkenntnisse.map(zeile).join("") || `<p class="fein">Keine Erkenntnisse erkannt.</p>`}</div>
-      ${
-        k.zusagen.length
-          ? `<div class="liste">${k.zusagen
-              .map(
-                (z) =>
-                  `<div class="zeile"><i>Zusage</i><div><b>${esc(z.was)} · ${esc(datumLang(z.faellig))}</b><small>„${esc(z.zitat)}“</small></div></div>`,
-              )
-              .join("")}</div>`
-          : ""
-      }
+      ${fragen.map(frage).join("")}
+      ${k.einstieg_erkannt ? `<div class="k-ok"><i>✓</i><span>Dein vorgemerkter Einstieg hat stattgefunden. Nur du siehst das.</span></div>` : ""}
+      ${zusageOk.map((z) => `<div class="k-ok"><i>✓</i><span>Zusage erkannt: ${esc(z.was)} bis ${esc(datumLang(z.faellig))} steht im Kalender.</span></div>`).join("")}
+      <div class="k-karte"><div class="t">${esc(b.zusammenfassung)}</div>
+        ${k.erkenntnisse.map(zeile).join("") || `<p class="fein">Keine Erkenntnisse erkannt.</p>`}
+        ${(k.zusagen || []).map((z) => `<div class="k-zeile"><span class="k-tag FAKT">Zusage</span><div><b>${esc(z.was)}${z.faellig ? ` · ${esc(datumLang(z.faellig))}` : ""}</b><small>„${esc(z.zitat)}“</small></div></div>`).join("")}
+        ${b.verworfen ? `<p class="fein">${b.verworfen} Aussage${b.verworfen === 1 ? "" : "n"} ohne passenden Beleg weggelassen.</p>` : ""}
+      </div>
       ${
         bestaetigt
-          ? `<div class="box dunkel"><span class="lab">Bestätigt</span><p>Im Kundengedächtnis von ${esc(k.kunde || "diesem Kunden")}.</p>${k.kunde_id ? `<button class="knopf leer" data-go="#kunde/${esc(k.kunde_id)}">Kundenkarte öffnen</button>` : ""}</div>` +
+          ? `<button class="knopf dunkel" data-go="#gespeichert/${esc(id)}">Was daraus wird</button>${k.kunde_id ? `<button class="knopf leer" data-go="#kunde/${esc(k.kunde_id)}">Kundenkarte öffnen</button>` : ""}` +
             exportBox(id, k)
-          : `
-      <div class="zwei"><button class="knopf leer" id="aendern">Ändern</button><button class="knopf dunkel" id="passt">Passt</button></div>
-      <p class="fein">Erst nach „Passt“ geht der Bericht ins Kundengedächtnis.${fragen.some((f) => f.antwort === null && !f.uebersprungen) ? " Offene Rückfragen gelten dann als übersprungen." : ""}</p>`
-      }
-      ${b.modus === "demo-regeln" ? `<p class="fein">Klick-Demo: Dein Text wurde direkt im Handy mit einfachen Regeln ausgewertet. Im Betrieb liest ein Sprachmodell mit, Zitate und Rückfragen werden dann genauer.</p>` : ""}`;
+          : `<div class="zwei"><button class="knopf leer" id="aendern">Ändern</button><button class="knopf dunkel" id="passt">Passt</button></div>
+             <p class="fein">Erst nach „Passt“ geht der Bericht ins Kundengedächtnis.${fragen.some((f) => f.antwort === null && !f.uebersprungen) ? " Offene Rückfragen gelten dann als übersprungen." : ""}</p>`
+      }`;
     if (bestaetigt) bindeExport(id);
     app.querySelectorAll("[data-weg]").forEach((btn) =>
       btn.addEventListener("click", () => {
@@ -266,18 +277,19 @@ export default {
         if (weg.has(eid)) weg.delete(eid);
         else weg.add(eid);
         btn.textContent = weg.has(eid) ? "Doch behalten" : "Stimmt nicht";
-        btn.closest(".zeile").classList.toggle("durch", weg.has(eid));
+        btn.closest(".k-zeile").classList.toggle("durch", weg.has(eid));
       }),
     );
     const sende = async (el, body) => {
-      const fid = el.closest("[data-f]").dataset.f;
-      el.closest(".frage")
-        .querySelectorAll("button")
-        .forEach((x) => (x.disabled = true));
+      const box = el.closest("[data-f]");
+      box.querySelectorAll("button").forEach((x) => (x.disabled = true));
       try {
-        await api(`/api/kontakte/${id}/fragen/${fid}`, { method: "POST", body: JSON.stringify(body) });
+        await api(`/api/kontakte/${id}/fragen/${box.dataset.f}`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
       } catch (err) {
-        el.closest(".frage").insertAdjacentHTML("beforeend", fehlerBox(err));
+        box.insertAdjacentHTML("beforeend", fehlerBox(err));
         return;
       }
       SEITEN.kontakt(id);
@@ -288,14 +300,7 @@ export default {
     app
       .querySelectorAll("[data-skip]")
       .forEach((btn) => btn.addEventListener("click", () => sende(btn, { ueberspringen: true })));
-    app
-      .querySelectorAll("[data-bew]")
-      .forEach((btn) => btn.addEventListener("click", () => sende(btn, { bewertung: btn.dataset.bew })));
     app.querySelector("#aendern")?.addEventListener("click", () => (location.hash = `#diktat/${id}`));
-    app.querySelector("#ergaenzen")?.addEventListener("click", () => (location.hash = `#diktat/${id}`));
-    app
-      .querySelector("#heute-nicht")
-      ?.addEventListener("click", (e) => e.target.closest(".ergaenzen").remove());
     app.querySelector("#passt")?.addEventListener("click", async () => {
       await api(`/api/kontakte/${id}/bestaetigen`, {
         method: "POST",
@@ -305,3 +310,32 @@ export default {
     });
   },
 };
+
+/** Transkript mit Markierungen: wer, Stimmung, Fakt, Vermutung, Wörtliches, Überraschung, Zusage (aus den geprüften Zitaten). */
+function markiere(text, k) {
+  const b = k.bericht || {};
+  const spannen = [];
+  const finde = (zitat, cls) => {
+    if (!zitat || zitat.length < 4) return;
+    let i = text.indexOf(zitat);
+    if (i < 0) i = text.toLowerCase().indexOf(zitat.toLowerCase());
+    if (i >= 0) spannen.push([i, i + zitat.length, cls]);
+  };
+  (b.gespraechspartner || []).forEach((p) => finde(p.zitat, "m-a"));
+  if (b.stimmung?.zitat) finde(b.stimmung.zitat, "m-s");
+  for (const m of text.matchAll(/[‚„"»]([^‚‘„“"»«]{6,})[‘“"«]/g))
+    spannen.push([m.index, m.index + m[0].length, "m-w"]);
+  (k.erkenntnisse || []).forEach((e) =>
+    finde(e.zitat, { FAKT: "m-f", HYPOTHESE: "m-h", SIGNAL: "m-u" }[e.typ] || ""),
+  );
+  (k.zusagen || []).forEach((z) => finde(z.zitat, "m-z"));
+  spannen.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+  let html = "";
+  let pos = 0;
+  for (const [von, bis, cls] of spannen) {
+    if (von < pos || !cls) continue;
+    html += esc(text.slice(pos, von)) + `<mark class="${cls}">${esc(text.slice(von, bis))}</mark>`;
+    pos = bis;
+  }
+  return html + esc(text.slice(pos));
+}

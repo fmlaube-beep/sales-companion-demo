@@ -14,7 +14,7 @@ import {
   impulsKarte,
   nav,
   zeigeNav,
-} from "../kern.js?v=202612141609";
+} from "../kern.js?v=202612141658";
 
 export default {
   async feld() {
@@ -50,7 +50,7 @@ export default {
       .join("");
     app.innerHTML = `
       <div class="top"><span class="lab">Saison ${esc(f.quartal.split("-")[1])} · Woche ${f.woche} von 13</span></div>
-      <span class="lab">Dein Feld</span>
+      <span class="lab">Dein Fokus</span>
       <h1>${esc(f.name)}</h1>
       ${f.eigene_worte ? `<p class="zitat-gross">„${esc(f.eigene_worte)}“</p>` : ""}
       <div class="stufen4">${[0, 1, 2, 3].map((st) => `<div class="${st === stufeJetzt ? "an" : ""}"><em>${st}</em><span>${SK[st]}</span><span>${anzahl[st]}× bisher</span></div>`).join("")}</div>
@@ -198,22 +198,48 @@ export default {
   async gespeichert(id) {
     zeigeNav("#heute");
     const [k, { impuls }] = await Promise.all([api(`/api/kontakte/${id}`), api("/api/impuls")]);
+    // „Was daraus wird“ (R6, Konzept-Folien 4 und 9): jede Stelle bekommt nur, was sie braucht.
+    const weg = (k.erkenntnisse || []).filter((e) => e.status !== "verworfen");
+    const gedaechtnis = weg
+      .filter((e) => e.typ !== "OFFEN")
+      .map((e) => (e.typ === "HYPOTHESE" ? `Vermutung: ${e.text}` : e.text));
+    const offenePunkte = [
+      ...weg.filter((e) => e.typ === "OFFEN").map((e) => e.text),
+      ...(k.fragen || [])
+        .filter((f) => ["Kam nicht vor", "Weiß ich nicht", "Weiß ich noch nicht"].includes(f.antwort))
+        .map((f) => f.frage),
+    ];
+    const privat = [
+      ...(k.einstieg_erkannt ? ["Dein vorgemerkter Einstieg hat stattgefunden"] : []),
+      ...(k.einstieg_vorgemerkt ? [`Einstieg vorgemerkt: „${k.einstieg_vorgemerkt}“`] : []),
+      ...(k.feld && k.feld.stufe >= 2 && k.feld.beleg
+        ? [`Fokus-Beleg: „${k.feld.beleg}“. Du entscheidest, ob du ihn fürs 1:1 freigibst.`]
+        : []),
+    ];
+    const crm = [
+      "Besuchsbericht",
+      ...(k.zusagen || []).map((z) => `${z.was}${z.faellig ? ` · ${datumLang(z.faellig)}` : ""}`),
+    ];
+    const zentrale = [
+      ...(k.zentrale_beantwortet ? ["Antwort zur Frage der Zentrale, nur gesammelt ausgewertet"] : []),
+      ...weg
+        .filter((e) => ["wettbewerb"].includes(e.thema) && e.typ !== "HYPOTHESE")
+        .slice(0, 1)
+        .map((e) => `Signal „${e.text}“`),
+    ];
+    const ziele = [
+      ["Kundengedächtnis", gedaechtnis.join(" · ")],
+      ["Offene Punkte", offenePunkte.join(" · ")],
+      ["Nur für dich", privat.join(" · ")],
+      ["CRM", crm.join(" · ")],
+      ...(k.weitergegeben || []).map((a) => [a, "Kunde und geprüfter Satz, ohne deinen Namen"]),
+      ["Zentrale, ohne Namen", zentrale.join(" · ")],
+    ].filter(([, t]) => t);
     app.innerHTML = `
-      <div class="top"><span class="lab">Gespeichert</span></div>
-      <div class="ok-kreis" aria-hidden="true">✓</div>
-      <h1>Im Gedächtnis von ${esc(k.kunde || "diesem Kunden")}</h1>
-      <div class="liste">${k.zusagen.map((z) => `<div class="zeile"><i>Zusage</i><div><b>${esc(z.was)} · ${esc(datumLang(z.faellig))}</b></div></div>`).join("")}${(k.weitergegeben || []).map((a) => `<div class="zeile"><i style="color:var(--bl)">Weiter&shy;gegeben</i><div><b>an ${esc(a)}</b><small>Kunde und geprüfter Satz, ohne deinen Namen</small></div></div>`).join("")}${
-        k.crm
-          ? `<div class="zeile"><i>CRM</i><div><b>${
-              {
-                ok: `Im CRM angelegt${k.crm.aufgaben ? `, mit ${k.crm.aufgaben} Aufgabe${k.crm.aufgaben === 1 ? "" : "n"}` : ""}`,
-                fehler: "Noch nicht im CRM: die Übertragung hat nicht geklappt. Notiz und CSV gehen weiter.",
-                ohne_zuordnung: "Nicht ins CRM: Kunde ist dort noch nicht zugeordnet",
-                nicht_eingerichtet: "CRM-Zugang ist noch nicht eingerichtet",
-              }[k.crm.zustand] || ""
-            }</b></div></div>`
-          : ""
-      }</div>${exportBox(id, k)}
+      <div class="k-kopf"><small>${esc(k.kunde || "Bericht")} · du hast bestätigt</small><h1>Was daraus wird</h1></div>
+      ${ziele.map(([n, t], i) => `<div class="k-ziel"><b>${i + 1} · ${esc(n)}</b>${esc(t)}</div>`).join("")}
+      <div class="k-ok"><i>✓</i><span>Im Gedächtnis von ${esc(k.kunde || "diesem Kunden")}. Ins Kundengedächtnis geht nur, was du bestätigt hast.</span></div>
+      ${exportBox(id, k)}
       ${
         k.feld
           ? `<div class="box feld-box kante"><span class="lab">+1 Beleg für dein Feld · ${esc(k.feld.feld)}</span>

@@ -1,6 +1,97 @@
-import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612141609";
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612141658";
 
 export default {
+  // Zentrale (R6, Konzept-Folien 5, 6, 10): Signal aus dem Feld, Frage der Geschäftsführung, Weiche, Antworten, Thema des Quartals.
+  async zentrale() {
+    zeigeNav("#zentrale");
+    const z = await api("/api/zentrale");
+    const pz = (n, g) => (g ? Math.round((n / g) * 100) : 0);
+    const thema = z.themen[0];
+    const karte = (f) => {
+      const ges = f.bezugsweg.antworten.reduce((a, x) => a + x.anzahl, 0);
+      const gr = f.gruende ? f.gruende.antworten.reduce((a, x) => a + x.anzahl, 0) : 0;
+      const FARBE = ["var(--bl)", "#8a8079", "var(--dunkel)", "#bdbdbd"];
+      const gesetzt = z.themen.find((t) => t.frage === f.id);
+      return `
+      ${
+        f.signal
+          ? `<div class="k-karte"><div class="t">Neues Signal · seit ${esc(f.signal.seit)}</div><h2>${esc(f.signal.titel)}</h2>
+              ${f.signal.zu_wenig ? `<p class="fein">Noch zu wenige Gespräche für eine Aussage.</p>` : `<div class="k-karte rot" style="margin:10px 0 0"><div class="wert"><em style="font-size:48px">${f.signal.jetzt}</em></div><p>Erwähnungen in Diktaten seit ${esc(f.signal.seit)}. Vorher ${f.signal.vorher}.</p></div>`}
+              ${f.sap ? `<p style="margin-top:10px"><b>Dazu SAP:</b> ${esc(f.sap)}</p>` : ""}</div>`
+          : ""
+      }
+      <div class="k-karte dunkel"><div class="t">Frage der Geschäftsführung · bis ${esc(datum(f.bis))}</div><p><b>${esc(f.frage)}</b></p></div>
+      ${f.kundenfrage ? `<div class="k-ziel"><b>So fragt man den Kunden</b>„${esc(f.kundenfrage)}“</div>` : ""}
+      ${f.nachfass ? `<div class="k-ziel leise"><b>Falls es passt</b>„${esc(f.nachfass)}“</div>` : ""}
+      ${f.felder.length ? `<div class="k-ziel leise"><b>Antwortfelder</b>${esc(f.felder.join(" · "))}</div>` : ""}
+      ${f.stichprobe ? `<div class="k-ziel leise"><b>Stichprobe</b>bis ${f.stichprobe.je_region} Antworten je Region, ${f.stichprobe.tage} Tage</div>` : ""}
+      ${
+        f.weiche
+          ? `<details class="k-karte"><summary class="t" style="cursor:pointer">Weiche · wo die Frage gelandet ist (${f.weiche.kunden.length})</summary>
+              <p class="fein">Grenzen: eine Frage je Termin, drei je Woche und Verkäufer, derselbe Kunde frühestens nach 90 Tagen.</p>
+              ${
+                f.weiche.kunden
+                  .slice(0, 8)
+                  .map(
+                    (k) => `<div class="k-zeile" style="display:block"><b>${esc(k.kunde)}</b>
+                    <small>✓ ${esc(k.branche || "–")} (SAP)${k.umsatz ? ` · ✓ ${esc(k.umsatz)}, Schwelle ${esc(k.schwelle || "–")} (SAP)` : ""}${k.begriff_seit ? ` · ✓ im Kundengedächtnis seit ${esc(datum(k.begriff_seit))}` : ""} · ✓ Kundenkarte am ${esc(datum(k.karte_am))} · ✓ 90 Tage keine Frage · ✓ ${k.fragen_woche} von 3 Fragen diese Woche</small></div>`,
+                  )
+                  .join("") || `<p class="fein">Noch bei keinem Kunden.</p>`
+              }</details>`
+          : ""
+      }
+      ${
+        f.bezugsweg.sichtbar && ges
+          ? `<div class="k-karte"><div class="t">${f.bezugsweg.termine} Antworten · ohne Namen</div>
+              <div style="display:flex;height:34px;margin:6px 0 4px">${f.bezugsweg.antworten.map((a, i) => `<span style="width:${pz(a.anzahl, ges)}%;background:${FARBE[i % 4]};color:#fff;font:700 12px/34px Barlow,Arial;text-align:center;overflow:hidden;white-space:nowrap">${esc(a.antwort)} ${pz(a.anzahl, ges)} %</span>`).join("")}</div>
+              ${
+                f.gruende?.sichtbar
+                  ? `<div class="t" style="margin-top:14px">Warum</div>${f.gruende.antworten
+                      .map(
+                        (a) =>
+                          `<div class="k-zeile"><div style="flex:1">${esc(a.antwort)}</div><div style="width:90px;background:var(--line);height:10px;align-self:center"><i style="display:block;height:10px;width:${pz(a.anzahl, gr)}%;background:var(--bl)"></i></div><b style="width:44px;text-align:right">${pz(a.anzahl, gr)} %</b></div>`,
+                      )
+                      .join("")}`
+                  : ""
+              }</div>`
+          : `<p class="fein">Antworten erscheinen ab der Mindestgröße, ohne Namen.</p>`
+      }
+      ${
+        gesetzt
+          ? `<div class="k-karte dunkel"><div class="t">Entscheidung</div><p>„${esc(gesetzt.titel)}“ als Thema des Quartals${f.reichweite ? ` · ${f.reichweite} Kundenkarten` : ""}. ${esc(gesetzt.massnahme)}.</p></div>`
+          : f.thema_vorschlag && ROLLE !== "verkaeufer"
+            ? `<form class="k-karte" data-thema="${esc(f.id)}"><div class="t">Entscheidung</div>
+                <label class="lab">Thema des Quartals</label><input class="eingabe" name="titel" value="${esc(f.thema_vorschlag.titel)}" maxlength="80">
+                <label class="lab">Maßnahme</label><input class="eingabe" name="massnahme" value="${esc(f.thema_vorschlag.massnahme)}" maxlength="200">
+                <p class="fein">Kommt auf die Kundenkarte bei Kunden, deren Kundengedächtnis passt${f.reichweite ? ` (heute ${f.reichweite})` : ""}. Ein Impuls je Kunde und Quartal.</p>
+                <button class="knopf blau">Als Thema des Quartals festlegen</button></form>`
+            : ""
+      }`;
+    };
+    app.innerHTML = `
+      <div class="k-kopf"><small>Zentrale · ohne Personenbezug</small><h1>Was aus dem Feld kommt</h1></div>
+      ${thema ? `<div class="k-karte rot"><div class="t">Thema des Quartals</div><p><b>${esc(thema.titel)}</b>. ${esc(thema.massnahme)}.</p></div>` : ""}
+      ${z.fragen.map(karte).join("") || `<p class="fein">Noch keine Frage der Zentrale.</p>`}
+      ${ROLLE === "vertriebsleitung" ? `<button class="knopf leer" data-go="#strategie">Neue Frage an den Vertrieb</button>` : ""}`;
+    app.querySelectorAll("[data-thema]").forEach((f) =>
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const d = new FormData(f);
+        const frage = z.fragen.find((x) => x.id === f.dataset.thema);
+        await api("/api/themen", {
+          method: "POST",
+          body: JSON.stringify({
+            titel: d.get("titel"),
+            massnahme: d.get("massnahme"),
+            begriffe: frage?.begriffe ?? [],
+            frage: f.dataset.thema,
+          }),
+        });
+        SEITEN.zentrale();
+      }),
+    );
+  },
+
   async markt(wochen = "4") {
     zeigeNav("#markt");
     if (!MODULE.includes("marktbild")) {
