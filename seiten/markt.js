@@ -1,0 +1,394 @@
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js";
+
+export default {
+  async markt(wochen = "4") {
+    zeigeNav("#markt");
+    if (!MODULE.includes("marktbild")) {
+      app.innerHTML = `<div class="top"><span class="lab">Markt · ohne Personenbezug</span></div>
+        <h1>Was der Markt sagt</h1>
+        ${MODULE.includes("kaskade") ? `<a class="knopf blau" href="#kaskade">Kommen unsere Botschaften an?</a>` : `<div class="box"><p>Marktbild und Kaskade sind für Ihr Unternehmen nicht eingeschaltet. Die Vertriebsleitung kann sie unter „Regeln“ einschalten.</p></div>`}`;
+      return;
+    }
+    const m = await api(`/api/marktbild?wochen=${encodeURIComponent(wochen)}`);
+    const NAME = {
+      wettbewerb: "Wettbewerb genannt",
+      produktwunsch: "Produktwunsch",
+      lieferung: "Lieferung und Verfügbarkeit",
+      reklamation: "Reklamation",
+      budget: "Budget und Preis",
+      bedarf: "Bedarf",
+    };
+    const max = Math.max(1, ...m.zeilen.map((z) => z.nennungen));
+    const trend = (z) =>
+      z.vorher === 0
+        ? "neu im Zeitraum"
+        : z.nennungen > z.vorher
+          ? `mehr als davor (${z.vorher})`
+          : z.nennungen < z.vorher
+            ? `weniger als davor (${z.vorher})`
+            : "wie davor";
+    app.innerHTML = `
+      <div class="top"><span class="lab">Marktbild · ohne Personenbezug</span></div>
+      <h1>Was der Markt sagt</h1>
+      <div class="chips">${["4", "13"].map((w) => `<button data-w="${w}" class="${String(m.zeitraum.wochen) === w ? "an" : ""}">${w === "4" ? "4 Wochen" : "Quartal"}</button>`).join("")}</div>
+      ${
+        m.zeilen.length
+          ? `<div class="markt">${m.zeilen
+              .map(
+                (z) =>
+                  `<div><span class="lab">${esc(z.region)}</span><b>${esc(NAME[z.thema] || z.thema)}</b><div class="mbalken"><i style="width:${Math.round((z.nennungen / max) * 100)}%"></i></div><small><em>${z.nennungen}</em> Nennungen in ${z.termine} Terminen · ${esc(trend(z))}</small></div>`,
+              )
+              .join("")}</div>`
+          : `<div class="box"><p>Noch zu wenige Daten. Ein Thema erscheint erst, wenn es aus mindestens ${m.mindestens.termine} Terminen von ${m.mindestens.personen} Personen kommt.</p></div>`
+      }
+      <a class="knopf" href="#cockpit">Insight-Cockpit mit Filtern</a>
+      <a class="knopf leer" href="#launch">Launch-Monitor</a>
+      ${MODULE.includes("kaskade") ? `<a class="knopf blau" href="#kaskade">Kommen unsere Botschaften an?</a>` : ""}
+      <div class="box kante"><p><b>Keine Personen, keine Zitate.</b> Ein Thema erscheint erst ab ${m.mindestens.termine} Terminen von ${m.mindestens.personen} verschiedenen Personen. Kleinere Gruppen bleiben verborgen, damit niemand zurückverfolgt werden kann.</p></div>
+      <p class="fein">Zeitraum ${datum(m.zeitraum.von)} bis ${datum(m.zeitraum.bis)}, verglichen mit dem Zeitraum davor. Jede Abfrage steht im Prüfprotokoll.</p>`;
+    app
+      .querySelectorAll("[data-w]")
+      .forEach((b) => b.addEventListener("click", () => (location.hash = `#markt/${b.dataset.w}`)));
+  },
+
+  // Kaskade und Stille Post: je Botschaft der Weg vom Termin bis zur Reaktion des Kunden, ohne Personen.
+  async kaskade(wochen = "13") {
+    zeigeNav("#markt");
+    const k = await api(`/api/kaskade?wochen=${encodeURIComponent(wochen)}`);
+    const STUFEN = [
+      ["termine", "Termine im Zeitraum", null],
+      ["erzaehlt", "Botschaft erzählt", "erzaehlen"],
+      ["mit_geschichte", "mit Kundengeschichte", "geschichte"],
+      ["reagiert", "Kunde reagiert", "kunde"],
+    ];
+    const WO = {
+      erzaehlen: "Geht beim Erzählen verloren",
+      geschichte: "Geht bei der Geschichte verloren",
+      kunde: "Geht beim Kunden verloren",
+      endkunde: "Geht beim Endkunden verloren",
+      nirgends: "Kommt an",
+    };
+    const karte = (b) => {
+      const g = b.gesamt;
+      const wo = b.einordnung.wo_verloren;
+      return `<div class="box kaskade">
+        <span class="lab">${esc(WO[wo])}</span><h2>${esc(b.titel)}</h2>
+        ${b.kern ? `<p class="fein">${esc(b.kern)}</p>` : ""}
+        <div class="trichter">${STUFEN.map(([f, t, st]) => {
+          const pct = g.termine ? Math.round((g[f] / g.termine) * 100) : 0;
+          return `<div class="${st && st === wo ? "verlust" : ""}"><span>${t}</span><div class="mbalken"><i style="width:${pct}%"></i></div><small><em>${g[f]}</em>${f === "termine" ? "" : ` · ${pct} %`}</small></div>`;
+        }).join("")}</div>
+        <p>${esc(b.einordnung.empfehlung)}</p>
+        ${b.einordnung.beste_formulierung ? `<p class="fein">Geschichte zum Mitgeben: „${esc(b.einordnung.beste_formulierung)}“</p>` : ""}
+        ${b.regionen.length > 1 ? `<p class="fein">${b.regionen.map((r) => `${esc(r.region)}: ${r.erzaehlt} von ${r.termine} erzählt`).join(" · ")}</p>` : ""}
+      </div>`;
+    };
+    app.innerHTML = `
+      <div class="top"><button class="zurueck" data-go="#markt" aria-label="Zurück">←</button><span class="lab">Kaskade · ohne Personenbezug</span></div>
+      <h1>Kommen unsere Botschaften an?</h1>
+      <div class="chips">${["4", "13"].map((w) => `<button data-w="${w}" class="${String(k.zeitraum.wochen) === w ? "an" : ""}">${w === "4" ? "4 Wochen" : "Quartal"}</button>`).join("")}</div>
+      ${
+        k.botschaften.length
+          ? k.botschaften.map(karte).join("")
+          : `<div class="box"><p>Noch zu wenige Daten. Eine Botschaft erscheint erst ab ${k.mindestens.termine} Terminen von ${k.mindestens.personen} Personen.</p></div>`
+      }
+      <div class="box kante"><p><b>Gezählt, nicht geschätzt.</b> Nach jedem bestätigten Termin hält der Companion fest, ob die Botschaft vorkam, mit Geschichte, und wie der Kunde reagiert hat. Keine Personen, keine Zitate, erst ab ${k.mindestens.termine} Terminen von ${k.mindestens.personen} Personen.</p></div>
+      ${ROLLE === "vertriebsleitung" ? `<a class="knopf" href="#botschaften">Botschaften des Quartals pflegen</a>` : ""}
+      <p class="fein">Zeitraum ${datum(k.zeitraum.von)} bis ${datum(k.zeitraum.bis)} Jede Abfrage steht im Prüfprotokoll.</p>`;
+    app
+      .querySelectorAll("[data-w]")
+      .forEach((b) => b.addEventListener("click", () => (location.hash = `#kaskade/${b.dataset.w}`)));
+  },
+
+  // Botschaften des Quartals (A5): was im Termin erzählt werden soll. Der Companion fragt danach, ob sie vorkam.
+  async botschaften() {
+    zeigeNav(ROLLE === "abteilung" ? "#botschaften" : "#einstellungen");
+    const b = await api("/api/botschaften");
+    const quartale = [...new Set([b.naechstes, b.quartal, ...b.botschaften.map((m) => m.quartal)])]
+      .sort()
+      .reverse();
+    const formular = (m, q) => `<form class="botschaft"${m ? ` data-id="${esc(m.id)}"` : ""}>
+        <label class="lab">Quartal</label><select class="eingabe" name="quartal">${[
+          ...new Set([b.naechstes, b.quartal, m?.quartal ?? q]),
+        ]
+          .filter(Boolean)
+          .sort()
+          .map((x) => `<option${x === (m?.quartal ?? q) ? " selected" : ""}>${esc(x)}</option>`)
+          .join("")}</select>
+        <label class="lab">Titel</label><input class="eingabe" name="titel" required minlength="2" maxlength="60" value="${esc(m?.titel ?? "")}" placeholder="Sofort verfügbar">
+        <label class="lab">Kernstory in einem Satz, so wie ein Kunde ihn versteht</label><textarea class="eingabe" name="kernstory" rows="3" required minlength="10" maxlength="400">${esc(m?.kernstory ?? "")}</textarea>
+        <label class="lab">Belege, eine Geschichte je Zeile (höchstens fünf)</label><textarea class="eingabe" name="belege" rows="3" maxlength="1600">${esc((m?.belege ?? []).join("\n"))}</textarea>
+        <button class="knopf dunkel">${m ? "Speichern" : "Anlegen"}</button>${m ? ' <button type="button" class="knopf" data-loeschen>Löschen</button>' : ""}
+        <p class="fein" aria-live="polite"></p></form>`;
+    app.innerHTML = `
+      <div class="top">${ROLLE === "vertriebsleitung" ? '<button class="zurueck" data-go="#kaskade" aria-label="Zurück">←</button>' : ""}<span class="lab">Botschaften des Quartals</span></div>
+      <h1>Was soll beim Kunden ankommen?</h1>
+      <p class="fein">Höchstens ${b.hoechstens} Botschaften je Quartal. Nach jedem bestätigten Termin hält der Companion fest, ob eine Botschaft vorkam, mit Geschichte, und wie der Kunde reagiert hat. Fehlt die Geschichte, schlägt er einen Beleg zum Mitgeben vor. Keine Kundennamen in Belegen, die nach außen gehen.</p>
+      ${quartale
+        .map((q) => {
+          const liste = b.botschaften.filter((m) => m.quartal === q);
+          return `<span class="lab">${esc(q)}${q === b.quartal ? " · jetzt" : q === b.naechstes ? " · nächstes Quartal" : ""}</span>
+          <div class="liste">${
+            liste.length
+              ? liste
+                  .map(
+                    (
+                      m,
+                    ) => `<div class="zeile"><i>${m.belege.length} Beleg${m.belege.length === 1 ? "" : "e"}</i><div><b>${esc(m.titel)}</b><small>${esc(m.kernstory)}</small>
+                    <details><summary>Ändern …</summary>${formular(m)}</details></div></div>`,
+                  )
+                  .join("")
+              : `<p class="fein">Noch keine Botschaft.</p>`
+          }</div>
+          ${liste.length < b.hoechstens && q >= b.quartal ? `<details class="box"><summary>Neue Botschaft für ${esc(q)}</summary>${formular(null, q)}</details>` : ""}`;
+        })
+        .join("")}`;
+    app
+      .querySelectorAll("[data-go]")
+      .forEach((x) => x.addEventListener("click", () => (location.hash = x.dataset.go)));
+    app.querySelectorAll("form.botschaft").forEach((f) => {
+      const info = f.querySelector("p[aria-live]");
+      f.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const d = new FormData(f);
+        try {
+          await api("/api/botschaften", {
+            method: "POST",
+            body: JSON.stringify({
+              id: f.dataset.id || null,
+              quartal: d.get("quartal"),
+              titel: d.get("titel"),
+              kernstory: d.get("kernstory"),
+              belege: String(d.get("belege") || "")
+                .split("\n")
+                .map((x) => x.trim())
+                .filter(Boolean),
+            }),
+          });
+          info.textContent = "Gespeichert.";
+          setTimeout(() => SEITEN.botschaften(), 700);
+        } catch (err) {
+          info.textContent = err.message || "Das hat nicht geklappt.";
+        }
+      });
+      f.querySelector("[data-loeschen]")?.addEventListener("click", async () => {
+        try {
+          await api(`/api/botschaften/${f.dataset.id}`, { method: "DELETE" });
+          SEITEN.botschaften();
+        } catch (err) {
+          info.textContent = err.message || "Das hat nicht geklappt.";
+        }
+      });
+    });
+  },
+
+  // Insight-Cockpit (C6): Marktbild mit Filtern nach Zeitraum, Region, Kanal, Branche. Kacheln nur ab Mindestgröße.
+  async cockpit(q = "") {
+    zeigeNav("#markt");
+    const p = new URLSearchParams(decodeURIComponent(q));
+    const d = await api(`/api/insights?${p.toString()}`);
+    const NAME = {
+      wettbewerb: "Wettbewerb genannt",
+      produktwunsch: "Produktwunsch",
+      lieferung: "Lieferung",
+      reklamation: "Reklamation",
+      budget: "Budget und Preis",
+      bedarf: "Bedarf",
+      entscheider: "Entscheider",
+      zeitplan: "Zeitplan",
+    };
+    const KAN = {
+      aussendienst: "Außendienst",
+      innendienst: "Innendienst",
+      telesales: "Telefon",
+      filiale: "Niederlassung",
+      key_account: "Key Account",
+      spezialist: "Spezialist",
+      mail: "Mail",
+    };
+    const opt = (liste, wert, alle) =>
+      `<option value="">${alle}</option>` +
+      liste
+        .map(([v, t]) => `<option value="${esc(v)}"${v === wert ? " selected" : ""}>${esc(t)}</option>`)
+        .join("");
+    const o = d.optionen || { regionen: [], branchen: [] };
+    const zu = `<p class="fein">Zu wenige Gespräche für eine Aussage.</p>`;
+    const max = Math.max(1, ...(d.themen || []).map((t) => t.termine));
+    const s = d.stimmung;
+    app.innerHTML = `
+      <div class="top"><button class="zurueck" data-go="#markt" aria-label="Zurück">←</button><span class="lab">Insight-Cockpit · ohne Personenbezug</span></div>
+      <h1>Was der Markt sagt</h1>
+      <form id="icf" class="filter">
+        <select class="eingabe" name="wochen">${[
+          ["4", "4 Wochen"],
+          ["13", "Quartal"],
+          ["26", "Halbjahr"],
+        ]
+          .map(
+            ([v, t]) =>
+              `<option value="${v}"${String(d.zeitraum.wochen) === v ? " selected" : ""}>${t}</option>`,
+          )
+          .join("")}</select>
+        <select class="eingabe" name="region">${opt(
+          o.regionen.map((r) => [r, r]),
+          d.filter.region,
+          "Alle Regionen",
+        )}</select>
+        <select class="eingabe" name="kanal">${opt(
+          d.kanaele.map((k) => [k, KAN[k] || k]),
+          d.filter.kanal,
+          "Alle Kanäle",
+        )}</select>
+        <select class="eingabe" name="branche">${opt(
+          o.branchen.map((b) => [b, b]),
+          d.filter.branche,
+          "Alle Branchen",
+        )}</select>
+      </form>
+      ${
+        !d.genug
+          ? `<div class="box"><p>Zu wenige Gespräche für eine Aussage. Mit diesem Filter braucht es mindestens ${d.mindestens.termine} Termine von ${d.mindestens.personen} Personen.</p></div>`
+          : `<p class="fein">Aus ${d.termine} Gesprächen, ${datum(d.zeitraum.von)} bis ${datum(d.zeitraum.bis)}</p>
+      <div class="ic-kacheln">
+        <div class="box"><span class="lab">Themen im Gespräch</span>${
+          d.themen.length
+            ? `<div class="markt">${d.themen.map((t) => `<div><b>${esc(NAME[t.thema] || t.thema)}</b><div class="mbalken"><i style="width:${Math.round((t.termine / max) * 100)}%"></i></div><small><em>${t.termine}</em> Termine · davor ${t.vorher}</small></div>`).join("")}</div>`
+            : zu
+        }</div>
+        <div class="box"><span class="lab">Wettbewerb je Woche</span>${
+          d.wettbewerb_wochen.some((w) => w.anteil !== null)
+            ? `<div class="wochen">${d.wettbewerb_wochen.map((w) => `<div title="Woche ab ${datum(w.woche)}"><i style="height:${w.anteil ?? 0}%"></i><small>${w.anteil === null ? "–" : w.anteil + " %"}</small></div>`).join("")}</div><p class="fein">Anteil der Gespräche mit Wettbewerber. „–“: Woche unter der Mindestgröße.</p>`
+            : zu
+        }</div>
+        <div class="box"><span class="lab">Stimmung</span>${
+          s
+            ? `<p>Zuversichtlich ${Math.round((s.zuversichtlich / s.basis) * 100)} % · abwartend ${Math.round((s.abwartend / s.basis) * 100)} % · verärgert ${Math.round((s.veraergert / s.basis) * 100)} %</p><p class="fein">aus ${s.basis} Gesprächen mit erkennbarer Stimmung</p>`
+            : zu
+        }</div>
+        <div class="box"><span class="lab">Weitergaben an Abteilungen</span>${
+          d.weitergaben.length
+            ? `<div class="liste">${d.weitergaben.map((w) => `<div class="zeile"><i>${w.anzahl}</i><div><b>${esc(w.an)}</b></div></div>`).join("")}</div>`
+            : zu
+        }</div>
+      </div>`
+      }
+      <div class="box kante"><p><b>Keine Personen, keine Kunden, keine Zitate.</b> Jede Kachel erscheint erst ab ${d.mindestens.termine} Gesprächen von ${d.mindestens.personen} Personen, auch nach dem Filtern. Jede Abfrage steht im Prüfprotokoll.</p></div>`;
+    app.querySelector("[data-go]").addEventListener("click", () => (location.hash = "#markt"));
+    app.querySelectorAll("#icf select").forEach((x) =>
+      x.addEventListener("change", () => {
+        const f = new URLSearchParams();
+        for (const [k, v] of new FormData(app.querySelector("#icf"))) if (v) f.set(k, String(v));
+        location.hash = `#cockpit/${encodeURIComponent(f.toString())}`;
+      }),
+    );
+  },
+  // Launch-Monitor (R4-04): Produkt markieren, ab Tag 1 Erwähnungen, Fragen und Einwände je Woche. Nur ab Mindestgröße.
+  async launch(id = "") {
+    zeigeNav(ROLLE === "abteilung" ? "#launch" : "#markt");
+    const zurueck = ROLLE === "abteilung" ? "#signale" : "#markt";
+    if (id) return SEITEN.launchDetail(id);
+    const d = await api("/api/launches");
+    const heute = new Date().toISOString().slice(0, 10);
+    app.innerHTML = `
+      <div class="top"><button class="zurueck" data-go="${zurueck}" aria-label="Zurück">←</button><span class="lab">Launch-Monitor · ohne Personenbezug</span></div>
+      <h1>Wie kommt das Neue an?</h1>
+      <p class="fein">Ab dem Starttermin zählt der Companion, in wie vielen Gesprächen ein Produkt vorkam, wie oft Kunden danach gefragt haben und wie oft sie Einwände hatten.</p>
+      ${
+        d.launches.length
+          ? `<div class="liste">${d.launches
+              .map(
+                (l) =>
+                  `<button class="eintrag" data-l="${esc(l.id)}"><div><span class="lab">${l.laeuft ? "Läuft" : "Beendet"} · seit ${datum(l.start)}</span><h2>${esc(l.name)}</h2><small>Sucht nach: ${l.begriffe.map(esc).join(", ")}</small></div></button>`,
+              )
+              .join("")}</div>`
+          : `<div class="box"><p>Noch kein Launch markiert.</p></div>`
+      }
+      ${
+        d.pflegen
+          ? `<form id="lf" class="box">
+              <span class="lab">Neuen Launch markieren</span>
+              <input class="eingabe" name="name" maxlength="60" placeholder="Name, z. B. Akku-Plattform" required>
+              <label class="fein">Start <input class="eingabe" type="date" name="start" value="${heute}" required></label>
+              <input class="eingabe" name="begriffe" maxlength="300" placeholder="Suchbegriffe, mit Komma getrennt" required>
+              <p class="fein">Bis zu zehn Begriffe. Gefunden wird, was in bestätigten Berichten steht, auch in Wortzusammensetzungen am Wortanfang.</p>
+              <button class="knopf">Markieren</button>
+              <p class="fein" id="lf-fehler" role="alert"></p>
+            </form>`
+          : ""
+      }
+      <div class="box kante"><p><b>Keine Personen, keine Kunden, keine Zitate.</b> Eine Woche erscheint erst, wenn das Produkt bei mindestens fünf Personen vorkam. Jede Abfrage steht im Prüfprotokoll.</p></div>`;
+    app.querySelector("[data-go]").addEventListener("click", () => (location.hash = zurueck));
+    app
+      .querySelectorAll("[data-l]")
+      .forEach((b) => b.addEventListener("click", () => (location.hash = `#launch/${b.dataset.l}`)));
+    app.querySelector("#lf")?.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      try {
+        const r = await api("/api/launches", {
+          method: "POST",
+          body: JSON.stringify({
+            name: f.get("name"),
+            start: f.get("start"),
+            begriffe: String(f.get("begriffe")).split(","),
+          }),
+        });
+        location.hash = `#launch/${r.id}`;
+      } catch (err) {
+        app.querySelector("#lf-fehler").textContent = err.message;
+      }
+    });
+  },
+
+  async launchDetail(id) {
+    const m = await api(`/api/launches/${encodeURIComponent(id)}`);
+    const l = m.launch;
+    const NAME = {
+      sonstiges: "Erwähnt",
+      schulung: "Schulung und Anwendung",
+      preis: "Preis",
+      einwand: "Einwand",
+      produktwunsch: "Produktwunsch",
+      lieferung: "Lieferung",
+      wettbewerb: "Wettbewerb",
+      bedarf: "Bedarf",
+      reklamation: "Reklamation",
+    };
+    const max = Math.max(1, ...m.wochen.map((w) => w.termine || 0));
+    const maxT = Math.max(1, ...(m.themen || []).map((t) => t.termine));
+    const s = m.stimmung;
+    const zu = `<p class="fein">Zu wenige Gespräche für eine Aussage.</p>`;
+    app.innerHTML = `
+      <div class="top"><button class="zurueck" data-go="#launch" aria-label="Zurück">←</button><span class="lab">Launch-Monitor · ohne Personenbezug</span></div>
+      <h1>${esc(l.name)}</h1>
+      <p class="fein">Seit ${datum(l.start)}${l.ende ? ` bis ${datum(l.ende)}` : ""} · sucht nach ${l.begriffe.map(esc).join(", ")}</p>
+      ${
+        !m.genug
+          ? `<div class="box"><p>Noch zu wenige Gespräche. Das Produkt muss bei mindestens ${m.mindestens.personen} Personen vorgekommen sein.</p></div>`
+          : `<div class="kacheln"><div><span class="lab">Gespräche</span><em>${m.termine}</em><span class="fein">mit dem Produkt</span></div></div>
+      <div class="box"><span class="lab">Je Woche</span>
+        <div class="wochen">${m.wochen.map((w) => `<div title="Woche ab ${datum(w.woche)}"><i style="height:${w.genug ? Math.round((w.termine / max) * 100) : 0}%"></i><small>${w.genug ? w.termine : "–"}</small></div>`).join("")}</div>
+        <div class="liste">${m.wochen
+          .filter((w) => w.genug)
+          .map(
+            (w) =>
+              `<div class="zeile"><i>${w.termine}</i><div><b>Woche ab ${datum(w.woche)}</b><small>${w.fragen} mit Frage · ${w.einwaende} mit Einwand</small></div></div>`,
+          )
+          .join("")}</div>
+        <p class="fein">„–“: Woche unter der Mindestgröße. Einwand heißt: Preis, Lieferung, Reklamation oder ausdrücklicher Einwand im bestätigten Bericht.</p>
+      </div>
+      <div class="box"><span class="lab">Worum es ging</span>${
+        m.themen.length
+          ? `<div class="markt">${m.themen.map((t) => `<div><b>${esc(NAME[t.thema] || t.thema)}</b><div class="mbalken"><i style="width:${Math.round((t.termine / maxT) * 100)}%"></i></div><small><em>${t.termine}</em> Gespräche</small></div>`).join("")}</div>`
+          : zu
+      }</div>
+      <div class="box"><span class="lab">Stimmung</span>${
+        s
+          ? `<p>Zuversichtlich ${Math.round((s.zuversichtlich / s.basis) * 100)} % · abwartend ${Math.round((s.abwartend / s.basis) * 100)} % · verärgert ${Math.round((s.veraergert / s.basis) * 100)} %</p><p class="fein">aus ${s.basis} Gesprächen mit erkennbarer Stimmung</p>`
+          : zu
+      }</div>`
+      }
+      <div class="box kante"><p><b>Keine Personen, keine Kunden, keine Zitate.</b> Jede Abfrage steht im Prüfprotokoll.</p></div>`;
+    app.querySelector("[data-go]").addEventListener("click", () => (location.hash = "#launch"));
+  },
+};
