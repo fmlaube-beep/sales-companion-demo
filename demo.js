@@ -35,51 +35,6 @@
   const antwort = (status, daten) =>
     new Response(JSON.stringify(daten), { status, headers: { "content-type": "application/json" } });
 
-  // Vorlage je Beispiel bzw. Kunde: ein vorhandener Bericht aus den Demo-Daten
-  function vorlage(daten, kundeId, beispiel) {
-    const KUNDE = {
-      lindner: "Holzbau Lindner",
-      bauer: "Bauer Elektrotechnik",
-      bauer2: "Bauer Elektrotechnik",
-      kraus: "Sanitär Kraus",
-      netzsued: "Elektro Netz Süd",
-    };
-    const wert = (b) => b.erkenntnisse.length + (b.fragen || []).length * 2;
-    const berichte = Object.entries(daten)
-      .filter(([k, v]) => /^\/api\/kontakte\/[^/]+$/.test(k) && v && v.bericht && (v.erkenntnisse || []).length)
-      .map(([, v]) => v)
-      .sort((a, b) => wert(b) - wert(a));
-    const name = beispiel ? KUNDE[beispiel] : null;
-    return (
-      (name && berichte.find((b) => b.kunde === name)) ||
-      (kundeId && berichte.find((b) => b.kunde_id === kundeId)) ||
-      berichte[0] ||
-      null
-    );
-  }
-
-  function neuerBericht(k, daten, beispiel) {
-    const v = vorlage(daten, k.kunde_id, beispiel);
-    if (!v) return { ...k, zustand: "transcribed", fehlercode: "demo" };
-    const b = kopie(v);
-    b.id = k.id;
-    b.zeit = new Date().toISOString();
-    b.zustand = "structured";
-    b.eigen = true;
-    (b.fragen || []).forEach((f) => {
-      f.antwort = null;
-      f.uebersprungen = false;
-      f.bewertung = null;
-    });
-    (b.zusagen || []).forEach((z, i) => {
-      z.faellig = new Date(Date.now() + (7 + i * 7) * 864e5).toISOString().slice(0, 10);
-    });
-    (b.erkenntnisse || []).forEach((e) => {
-      if (e.status === "verworfen") e.status = "offen";
-    });
-    return b;
-  }
-
   function finde(daten, pfad) {
     if (pfad in daten) return daten[pfad];
     if (pfad in D.anon) return D.anon[pfad];
@@ -149,17 +104,37 @@
       try {
         b = JSON.parse(body || "{}");
       } catch {}
+      const A = window.DEMO_AUSWERTUNG;
       const basis = mine[m[1]] || kopie(finde(daten, "/api/kontakte/" + m[1]) || { id: m[1] });
-      mine[m[1]] = neuerBericht(basis, daten, b.beispiel || null);
+      const text = b.beispiel ? (D.beispiele_text || {})[b.beispiel] : String(b.text || "");
+      if (!text || text.trim().split(/\s+/).length < 4)
+        return antwort(400, { fehler: "Erzähl noch ein bisschen mehr, mindestens einen ganzen Satz." });
+      const kundeName = b.beispiel ? (D.beispiele_kunde || {})[b.beispiel] : basis.kunde;
+      const r = b.beispiel ? A.ausBeispiel(b.beispiel, text, new Date()) : A.freitext(text, kundeName, new Date());
+      mine[m[1]] = {
+        ...basis,
+        ...r,
+        id: m[1],
+        kunde: kundeName || basis.kunde,
+        kunde_id: b.beispiel ? (D.beispiele_kunde_id || {})[b.beispiel] || basis.kunde_id : basis.kunde_id,
+        zeit: new Date().toISOString(),
+        zustand: "structured",
+        fehlercode: null,
+        eigen: true,
+        crm: null,
+      };
       speichereEigene(mine);
-      await new Promise((r) => setTimeout(r, 2200));
+      await new Promise((r) => setTimeout(r, 1800));
       return antwort(200, { ok: true });
     }
     if (m && m[2] === "fragen" && mine[m[1]]) {
       const b = JSON.parse(body || "{}");
       const f = (mine[m[1]].fragen || []).find((x) => x.id === m[3]);
       if (f) {
-        if (b.antwort !== undefined) f.antwort = b.antwort;
+        if (b.antwort !== undefined) {
+          f.antwort = b.antwort;
+          window.DEMO_AUSWERTUNG.antwortEinarbeiten(mine[m[1]], f, b.antwort, new Date());
+        }
         if (b.ueberspringen) f.uebersprungen = true;
         if (b.bewertung) f.bewertung = b.bewertung;
       }

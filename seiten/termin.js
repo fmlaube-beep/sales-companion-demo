@@ -258,7 +258,7 @@ export default {
       <div class="zwei"><button class="knopf leer" id="aendern">Ändern</button><button class="knopf dunkel" id="passt">Passt</button></div>
       <p class="fein">Erst nach „Passt“ geht der Bericht ins Kundengedächtnis.${fragen.some((f) => f.antwort === null && !f.uebersprungen) ? " Offene Rückfragen gelten dann als übersprungen." : ""}</p>`
       }
-      ${b.modus === "regeln" ? `<span class="hinweis-test">Testmodus: Bericht aus einfachen Regeln</span>` : ""}`;
+      ${b.modus === "demo-regeln" ? `<p class="fein">Klick-Demo: Dein Text wurde direkt im Handy mit einfachen Regeln ausgewertet. Im Betrieb liest ein Sprachmodell mit, Zitate und Rückfragen werden dann genauer.</p>` : ""}`;
     if (bestaetigt) bindeExport(id);
     app.querySelectorAll("[data-weg]").forEach((btn) =>
       btn.addEventListener("click", () => {
