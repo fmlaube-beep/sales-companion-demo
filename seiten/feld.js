@@ -14,7 +14,7 @@ import {
   impulsKarte,
   nav,
   zeigeNav,
-} from "../kern.js?v=202612141541";
+} from "../kern.js?v=202612141609";
 
 export default {
   async feld() {

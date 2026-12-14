@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, api, app, datum, demoResetKnopf, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612141541";
+import { ROLLE, SEITEN, api, app, datum, demoResetKnopf, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612141609";
 
 export default {
   async team(wochen = "4") {
