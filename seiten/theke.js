@@ -1,4 +1,4 @@
-import { SEITEN, api, app, esc, fehlerBox, zeigeNav } from "../kern.js";
+import { SEITEN, api, app, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612150050";
 
 export default {
   async theke(kid = "") {
