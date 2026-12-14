@@ -31,6 +31,18 @@
       sessionStorage.setItem(SS, JSON.stringify(m));
     } catch {}
   };
+  const eigeneKunden = () => {
+    try {
+      return JSON.parse(sessionStorage.getItem("companion-demo-kunden") || "[]");
+    } catch {
+      return [];
+    }
+  };
+  const speichereKunden = (l) => {
+    try {
+      sessionStorage.setItem("companion-demo-kunden", JSON.stringify(l));
+    } catch {}
+  };
   const kopie = (x) => JSON.parse(JSON.stringify(x));
   const antwort = (status, daten) =>
     new Response(JSON.stringify(daten), { status, headers: { "content-type": "application/json" } });
@@ -69,15 +81,38 @@
 
     if (methode === "GET") {
       if (m && !m[2] && mine[m[1]]) return antwort(200, mine[m[1]]);
+      // Kundensuche wie GET /api/kunden?q= (Name, Kundennummer, Branche, Region, Gesprächspartner)
+      const sq = pfad.match(/^\/api\/kunden\?q=([^&]*)/);
+      if (sq) {
+        const q = decodeURIComponent(sq[1]).trim().toLowerCase();
+        if (q.length < 2) return antwort(200, []);
+        const alle = (daten["/api/kunden"] || []).concat(eigeneKunden());
+        const st = D.suchtext || {};
+        const t = alle.filter((k) => ((st[k.id] || "") + " " + k.name + " " + (k.branche || "")).toLowerCase().includes(q));
+        t.sort((a, b) => Number(b.name.toLowerCase().includes(q)) - Number(a.name.toLowerCase().includes(q)) || a.name.localeCompare(b.name));
+        return antwort(200, t.slice(0, 30));
+      }
+      if (pfad === "/api/kunden") return antwort(200, (daten["/api/kunden"] || []).concat(eigeneKunden()));
+      const ek = pfad.match(/^\/api\/kunden\/([^/?]+)$/);
+      if (ek) {
+        const k = eigeneKunden().find((x) => x.id === ek[1]);
+        if (k) return antwort(200, { id: k.id, name: k.name, branche: null, personen: [], themen: [], zusagen: [], kontakte: [], standorte: [], zentrale: null, vorbereitung: { einstieg: null, punkte: [], wissen: [] } });
+      }
       const x = finde(daten, pfad);
       if (x !== undefined) return antwort(200, x);
       return antwort(404, { fehler: "Diese Ansicht ist in der Klick-Demo nicht enthalten." });
     }
 
     // Schreibende Aufrufe: nur im Browser, nichts verlässt das Gerät
+    if (pfad === "/api/kunden" && methode === "POST") {
+      const b = JSON.parse(body || "{}");
+      const k = { id: "demo-k-" + Date.now().toString(36), name: String(b.name || "").trim(), branche: null, letzter_kontakt: null, standorte: 0, achtung: null, heute_grund: null };
+      speichereKunden(eigeneKunden().concat([k]));
+      return antwort(200, { id: k.id });
+    }
     if (pfad === "/api/kontakte" && methode === "POST") {
       const b = JSON.parse(body || "{}");
-      const kunde = (daten["/api/kunden"] || []).find((k) => k.id === b.kunde_id);
+      const kunde = (daten["/api/kunden"] || []).concat(eigeneKunden()).find((k) => k.id === b.kunde_id);
       const id = "demo-" + Date.now().toString(36);
       mine[id] = {
         id,

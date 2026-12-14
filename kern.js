@@ -311,6 +311,7 @@ export const LOOKS = [
   ["konzept", "Konzept", "#1238ff"],
   ["warm", "Warm", "#b4532a"],
   ["nacht", "Nacht", "#ff5a1f"],
+  ["rot", "Rot", "#cc0000"],
 ];
 export function setzeLook(l) {
   if (!LOOKS.some(([k]) => k === l)) l = "konzept";
@@ -318,7 +319,10 @@ export function setzeLook(l) {
   else document.documentElement.dataset.look = l;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", l === "nacht" ? "#0B0B0B" : l === "warm" ? "#F3EEE6" : "#ECE9E4");
+    ?.setAttribute(
+      "content",
+      l === "nacht" ? "#0B0B0B" : l === "warm" ? "#F3EEE6" : l === "rot" ? "#FFFFFF" : "#ECE9E4",
+    );
 }
 export function gewaehlterLook() {
   try {

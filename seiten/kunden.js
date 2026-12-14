@@ -1,70 +1,68 @@
 import { ROLLE, SEITEN, THEMA, api, app, datum, esc, feldFrage, nav, zeigeNav } from "../kern.js";
 
 export default {
+  // Kunden (R4-06): kein zweites CRM. Oben die Suche über alle Kunden, darunter nur, was heute zählt.
   async kunden() {
     zeigeNav("#kunden");
-    const kunden = await api("/api/kunden");
     const tage = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null);
-    const status = (k) => {
-      if (k.achtung?.stufe === "achtung") return "achtung";
-      const t = tage(k.letzter_kontakt);
-      return t === null ? "neu" : t <= 7 ? "aktiv" : t <= 30 ? "offen" : "ruhig";
-    };
     const marke = (k) => {
       if (k.achtung?.stufe === "achtung") return `<span class="marke b">Achtung</span>`;
       const t = tage(k.letzter_kontakt);
-      if (t === null) return `<span class="marke m">Neu</span>`;
+      // Noch kein Bericht im Companion: keine Marke (der Kunde ist im CRM nicht „neu“)
+      if (t === null) return "";
       if (t <= 7) return `<span class="marke b">Aktiv</span>`;
       if (t <= 30) return `<span class="marke d">Offen</span>`;
       return `<span class="marke m">Ruhig</span>`;
     };
+    const eintrag = (k, grund) =>
+      `<button class="eintrag" data-kunde="${esc(k.id)}"><div><b>${esc(k.name)}</b><small>${esc(k.branche || "")}${k.standorte ? ` · ${k.standorte} Standorte` : ""}${k.letzter_kontakt ? " · zuletzt " + datum(k.letzter_kontakt) : ""}${grund ? `<br><span class="grund">${esc(grund)}</span>` : ""}</small></div>${marke(k)}</button>`;
+    const wichtig = await api("/api/kunden?heute=1");
     app.innerHTML = `
       <div class="top"><span class="lab">Kunden</span></div>
-      <input class="eingabe suche" id="suche" type="search" placeholder="Kunde oder Thema suchen" aria-label="Kunden suchen">
-      <div class="chips" id="filter">${[
-        ["alle", "Alle"],
-        ["achtung", "Achtung"],
-        ["aktiv", "Aktiv"],
-        ["offen", "Offen"],
-        ["ruhig", "Ruhig"],
-        ["neu", "Neu"],
-      ]
-        .map(([f, t]) => `<button data-filter="${f}" class="${f === "alle" ? "an" : ""}">${t}</button>`)
-        .join("")}</div>
-      <div class="liste" id="kliste">${kunden
-        .map(
-          (k) =>
-            `<button class="eintrag" data-kunde="${esc(k.id)}" data-name="${esc(k.name.toLowerCase())}" data-status="${status(k)}"><div><b>${esc(k.name)}</b><small>${esc(k.branche || "")}${k.standorte ? ` · ${k.standorte} Standorte` : ""}${k.letzter_kontakt ? " · zuletzt " + datum(k.letzter_kontakt) : ""}${k.achtung?.gruende.length ? `<br>${esc(k.achtung.gruende.join(" · "))}` : ""}</small></div>${marke(k)}</button>`,
-        )
-        .join("")}</div>
-      <form id="neuer-kunde" class="box"><label class="lab" for="kname">Neuer Kunde</label><input id="kname" name="name" autocomplete="off" required minlength="2" maxlength="120"><button class="knopf dunkel">Anlegen</button></form>`;
-    let filter = "alle";
-    const zeige = () => {
-      const q = app.querySelector("#suche").value.trim().toLowerCase();
-      app
-        .querySelectorAll("#kliste [data-name]")
-        .forEach(
-          (b) =>
-            (b.hidden =
-              (q && !b.dataset.name.includes(q)) || (filter !== "alle" && b.dataset.status !== filter)),
-        );
+      <input class="eingabe suche" id="suche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, Region, Ansprechpartner, Kundennr." aria-label="Alle Kunden durchsuchen">
+      <div id="treffer" hidden></div>
+      <div id="wichtig">
+        <span class="lab">Heute wichtig</span>
+        ${
+          wichtig.length
+            ? `<div class="liste">${wichtig.map((k) => eintrag(k, [k.heute_grund, ...(k.achtung?.stufe === "achtung" ? k.achtung.gruende : [])].filter((x, i, a) => x && a.indexOf(x) === i).join(" · "))).join("")}</div>`
+            : `<p class="fein">Heute ist nichts fällig und kein Kunde wird leiser. Alle anderen findest du über die Suche.</p>`
+        }
+      </div>`;
+    const binde = (wurzel) =>
+      wurzel
+        .querySelectorAll("[data-kunde]")
+        .forEach((b) => b.addEventListener("click", () => (location.hash = `#kunde/${b.dataset.kunde}`)));
+    binde(app);
+    const treffer = app.querySelector("#treffer");
+    const feld = app.querySelector("#suche");
+    let lauf = 0;
+    const suche = async () => {
+      const q = feld.value.trim();
+      const nr = ++lauf;
+      app.querySelector("#wichtig").hidden = q.length >= 2;
+      treffer.hidden = q.length < 2;
+      if (q.length < 2) return;
+      const liste = await api(`/api/kunden?q=${encodeURIComponent(q)}`).catch(() => []);
+      if (nr !== lauf) return;
+      treffer.innerHTML = `
+        ${liste.length ? `<div class="liste">${liste.map((k) => eintrag(k)).join("")}</div>` : `<p class="fein">Kein Kunde zu „${esc(q)}“.</p>`}
+        <form id="neuer-kunde" class="box"><span class="lab">Nicht dabei? Neuer Kunde</span><input id="kname" class="eingabe" name="name" autocomplete="off" required minlength="2" maxlength="120" value="${esc(q)}"><button class="knopf dunkel">Anlegen und erzählen</button><p class="fein">Ins CRM geht er erst, wenn du deinen ersten Bericht bestätigst.</p></form>`;
+      binde(treffer);
+      treffer.querySelector("#neuer-kunde").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const r = await api("/api/kunden", {
+          method: "POST",
+          body: JSON.stringify({ name: new FormData(e.target).get("name") }),
+        });
+        const k = await api("/api/kontakte", { method: "POST", body: JSON.stringify({ kunde_id: r.id }) });
+        location.hash = `#diktat/${k.id}`;
+      });
     };
-    app.querySelector("#suche").addEventListener("input", zeige);
-    app.querySelectorAll("[data-filter]").forEach((b) =>
-      b.addEventListener("click", () => {
-        filter = b.dataset.filter;
-        app.querySelectorAll("[data-filter]").forEach((x) => x.classList.toggle("an", x === b));
-        zeige();
-      }),
-    );
-    app
-      .querySelectorAll("[data-kunde]")
-      .forEach((b) => b.addEventListener("click", () => (location.hash = `#kunde/${b.dataset.kunde}`)));
-    app.querySelector("#neuer-kunde").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const name = new FormData(e.target).get("name");
-      const r = await api("/api/kunden", { method: "POST", body: JSON.stringify({ name }) });
-      location.hash = `#kunde/${r.id}`;
+    let warte;
+    feld.addEventListener("input", () => {
+      clearTimeout(warte);
+      warte = setTimeout(suche, 180);
     });
   },
 
