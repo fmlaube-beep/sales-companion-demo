@@ -1,4 +1,4 @@
-import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js";
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612141541";
 
 export default {
   async markt(wochen = "4") {

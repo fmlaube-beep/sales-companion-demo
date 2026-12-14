@@ -17,7 +17,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js";
+} from "../kern.js?v=202612141541";
 
 export default {
   async termin() {

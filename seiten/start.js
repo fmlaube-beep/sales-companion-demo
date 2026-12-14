@@ -25,7 +25,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js";
+} from "../kern.js?v=202612141541";
 
 // Gründe aus /api/entra/rueckkehr (#anmelden/<grund>), in einfachen Worten
 const ANMELDE_FEHLER = {

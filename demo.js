@@ -2,6 +2,12 @@
 // Neue Berichte entstehen aus Vorlagen und leben nur in diesem Browser (sessionStorage).
 (function () {
   "use strict";
+  try {
+    if (localStorage.getItem("demo-look-v") !== "rot1") {
+      localStorage.removeItem("look");
+      localStorage.setItem("demo-look-v", "rot1");
+    }
+  } catch {}
   const D = window.DEMO_DATEN;
   const echtesFetch = window.fetch.bind(window);
   const LS = "companion-demo-nutzer";
