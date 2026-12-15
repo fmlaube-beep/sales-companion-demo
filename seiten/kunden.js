@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, THEMA, api, app, datum, esc, nav, zeigeNav } from "../kern.js?v=202612150224";
+import { ROLLE, SEITEN, THEMA, api, app, datum, esc, nav, zeigeNav } from "../kern.js?v=202612150227";
 
 export default {
   // Kunden (R4-06): kein zweites CRM. Oben die Suche über alle Kunden, darunter nur, was heute zählt.
