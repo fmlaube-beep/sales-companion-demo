@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, api, app, datum, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612150120";
+import { ROLLE, SEITEN, api, app, datum, esc, fehlerBox, zeigeNav } from "../kern.js?v=202612150146";
 
 export default {
   async woche() {
@@ -132,6 +132,7 @@ export default {
         <label class="lab" for="sf-opt">Antworten, durch Komma getrennt (2 bis 4)</label><input id="sf-opt" placeholder="Preis, Lieferzeit, Ansprechpartner, Sortiment">
         <span class="lab">Zeitraum</span>
         <div class="chips">${[2, 4, 6].map((w) => `<button type="button" data-w="${w}" class="${w === 4 ? "an" : ""}">${w} Wochen</button>`).join("")}</div>
+        <div id="sf-vorschau"></div>
         <button class="knopf blau">Frage starten</button>
         <p class="fein">Der Companion stellt die Frage nach passenden Terminen, wenn dort höchstens eine andere Rückfrage ansteht. Ausgewertet wird nur gesammelt.</p>
       </form>`
@@ -140,16 +141,52 @@ export default {
       ${fragen.map(karte).join("") || `<p class="fein">Noch keine Strategiefrage.</p>`}`;
     let thema = "wettbewerb";
     let wochen = 4;
+    // Vorschau wie in der Kurzfassung: so fragt der Verkäufer, und wie viele passende Termine zu erwarten sind.
+    // Die Reichweite ist eine Schätzung aus den Themen der letzten 13 Wochen (Insight-Cockpit, nur gesammelt).
+    let markt = null;
+    if (ROLLE === "vertriebsleitung")
+      api("/api/insights")
+        .then((d) => {
+          markt = d;
+          vorschau();
+        })
+        .catch(() => undefined);
+    const vorschau = () => {
+      const box = app.querySelector("#sf-vorschau");
+      if (!box) return;
+      const text = app.querySelector("#sf-text").value.trim() || "Warum verlieren wir gegen den Wettbewerb?";
+      const opt = app
+        .querySelector("#sf-opt")
+        .value.split(",")
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, 4);
+      const basis =
+        markt && markt.genug
+          ? thema === "alle"
+            ? markt.termine
+            : (markt.themen.find((x) => x.thema === thema) || {}).termine
+          : null;
+      const n = basis ? Math.round((basis / 13) * wochen) : null;
+      box.innerHTML = `<div class="sf-vorschau"><span class="lab">So fragt der Verkäufer</span><b>„${esc(text)}“</b>
+        <div class="chips">${(opt.length ? opt : ["Preis", "Lieferzeit", "Ansprechpartner", "Sortiment"]).map((o) => `<span>${esc(o)}</span>`).join("")}<span>Weiß ich nicht</span></div>
+        ${n ? `<div class="sf-reich"><em>${n}</em><span>passende Termine in ${wochen} Wochen, geschätzt aus den letzten 13 Wochen. Kein Rundschreiben, keine Telefonkette.</span></div>` : ""}</div>`;
+    };
+    vorschau();
+    app.querySelector("#sf-text")?.addEventListener("input", vorschau);
+    app.querySelector("#sf-opt")?.addEventListener("input", vorschau);
     app.querySelectorAll("[data-t]").forEach((b) =>
       b.addEventListener("click", () => {
         thema = b.dataset.t;
         app.querySelectorAll("[data-t]").forEach((x) => x.classList.toggle("an", x === b));
+        vorschau();
       }),
     );
     app.querySelectorAll("[data-w]").forEach((b) =>
       b.addEventListener("click", () => {
         wochen = Number(b.dataset.w);
         app.querySelectorAll("[data-w]").forEach((x) => x.classList.toggle("an", x === b));
+        vorschau();
       }),
     );
     app.querySelector("#sf")?.addEventListener("submit", async (e) => {

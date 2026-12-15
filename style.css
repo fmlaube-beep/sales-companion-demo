@@ -2533,6 +2533,56 @@ html[data-look="nacht"] :is(input, textarea, select) {
   font-size: 13px;
 }
 
+/* Frage an den Vertrieb: Vorschau und Reichweite */
+.sf-vorschau {
+  background: var(--dunkel);
+  color: #fff;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.sf-vorschau .lab {
+  color: #ff8a8a;
+}
+.sf-vorschau b {
+  display: block;
+  font-size: 17px;
+  margin: 4px 0 8px;
+}
+.sf-vorschau .chips span {
+  display: inline-block;
+  border: 1.5px solid #555;
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 13px;
+  margin: 0 6px 6px 0;
+}
+.sf-reich {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #333;
+}
+.sf-reich em {
+  display: block;
+  position: static;
+  margin: 0;
+  font:
+    800 40px/1 "Barlow Condensed",
+    sans-serif;
+  font-style: normal;
+  color: #ff8a8a;
+}
+.sf-reich span {
+  display: block;
+  position: static;
+  font-size: 13px;
+  color: #ccc;
+}
+
 /* Klick-Demo */
 .demo-band{position:fixed;top:0;left:0;right:0;z-index:9999;padding:calc(env(safe-area-inset-top) + 2px) 8px 3px;background:#111;color:#fff;font:600 11px/1.3 Barlow,system-ui,sans-serif;text-align:center;letter-spacing:.02em;pointer-events:none}
 body{padding-top:18px}
