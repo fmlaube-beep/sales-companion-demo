@@ -1,4 +1,4 @@
-import { ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612150050";
+import { ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612150120";
 
 export default {
   async personen() {

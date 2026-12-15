@@ -97,6 +97,25 @@
       return antwort(200, { ok: true });
     }
     if (!n || !D.nutzer[n]) return antwort(401, { fehler: "Bitte zuerst anmelden." });
+    // „Klare Regeln, vorher“ einmal je Sitzung zeigen, nicht bei jedem Rollenwechsel
+    if (pfad === "/api/ich/einweisung" && methode === "POST") {
+      try {
+        sessionStorage.setItem("demo-regeln", "1");
+      } catch {}
+      return antwort(200, { ok: true });
+    }
+    if (pfad === "/api/ich" && methode === "GET" && D.nutzer[n]["/api/ich"]) {
+      let gesehen = false;
+      try {
+        gesehen = sessionStorage.getItem("demo-regeln") === "1";
+      } catch {}
+      const ich = kopie(D.nutzer[n]["/api/ich"]);
+      if (gesehen) {
+        ich.einweisung = true;
+        ich.einweisung_noetig = false;
+      }
+      return antwort(200, ich);
+    }
     const daten = D.nutzer[n];
     const mine = eigene();
 

@@ -14,17 +14,17 @@ import {
   setzeModule,
   setzeRolle,
   status,
-} from "./kern.js?v=202612150050";
-import seitenStart from "./seiten/start.js?v=202612150050";
-import seitenKunden from "./seiten/kunden.js?v=202612150050";
-import seitenTheke from "./seiten/theke.js?v=202612150050";
-import seitenMarkt from "./seiten/markt.js?v=202612150050";
-import seitenWoche from "./seiten/woche.js?v=202612150050";
-import seitenTermin from "./seiten/termin.js?v=202612150050";
-import seitenFuehrung from "./seiten/fuehrung.js?v=202612150050";
-import seitenEinstellungen from "./seiten/einstellungen.js?v=202612150050";
-import seitenAdmin from "./seiten/admin.js?v=202612150050";
-import seitenFeld from "./seiten/feld.js?v=202612150050";
+} from "./kern.js?v=202612150120";
+import seitenStart from "./seiten/start.js?v=202612150120";
+import seitenKunden from "./seiten/kunden.js?v=202612150120";
+import seitenTheke from "./seiten/theke.js?v=202612150120";
+import seitenMarkt from "./seiten/markt.js?v=202612150120";
+import seitenWoche from "./seiten/woche.js?v=202612150120";
+import seitenTermin from "./seiten/termin.js?v=202612150120";
+import seitenFuehrung from "./seiten/fuehrung.js?v=202612150120";
+import seitenEinstellungen from "./seiten/einstellungen.js?v=202612150120";
+import seitenAdmin from "./seiten/admin.js?v=202612150120";
+import seitenFeld from "./seiten/feld.js?v=202612150120";
 
 Object.assign(
   SEITEN,
