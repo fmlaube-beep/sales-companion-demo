@@ -25,7 +25,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612150146";
+} from "../kern.js?v=202612150224";
 
 // Gründe aus /api/entra/rueckkehr (#anmelden/<grund>), in einfachen Worten
 const ANMELDE_FEHLER = {
@@ -37,6 +37,17 @@ const ANMELDE_FEHLER = {
   keine_gruppe: "Du bist noch keiner Rolle zugeordnet. Dein Admin legt das über eine Gruppe fest.",
   mehrdeutig: "Du bist in mehreren Rollen-Gruppen. Dein Admin muss eine davon wählen.",
 };
+
+// Demo-Personen nach Gruppe (z. B. zwei Demo-Welten), Reihenfolge wie geliefert; ohne Gruppe eine Liste
+function gruppen(nutzer) {
+  const m = new Map();
+  for (const n of nutzer) {
+    const g = n.gruppe || "";
+    if (!m.has(g)) m.set(g, []);
+    m.get(g).push(n);
+  }
+  return [...m.entries()];
+}
 
 export default {
   async anmelden(grund = "") {
@@ -54,12 +65,17 @@ export default {
         ${zugang.entra ? `<a class="knopf blau" href="/api/entra/start">Mit Microsoft anmelden</a>` : ""}
         ${zugang.code_noetig ? `<label class="lab" for="code">Zugangscode</label><input id="code" class="eingabe" inputmode="text" autocomplete="one-time-code" autocapitalize="off" placeholder="Code aus der Einladung">` : ""}
         ${zugang.demo ? `<span class="lab">Als wer willst du die Demo sehen?</span>` : ""}
-        <div class="liste anmelden">${nutzer
+        ${gruppen(nutzer)
           .map(
-            (n) =>
-              `<button class="eintrag" data-nutzer="${esc(n.id)}"><div><b>${esc(n.name)}</b><small>${esc(n.rolle)}</small></div><span class="marke b">Los</span></button>`,
+            ([g, liste]) =>
+              `${g ? `<span class="lab anmelde-gruppe">${esc(g)}</span>` : ""}<div class="liste anmelden">${liste
+                .map(
+                  (n) =>
+                    `<button class="eintrag" data-nutzer="${esc(n.id)}"><div><b>${esc(n.name)}</b><small>${esc(n.rolle)}</small></div><span class="marke b">Los</span></button>`,
+                )
+                .join("")}</div>`,
           )
-          .join("")}</div>
+          .join("")}
         <p class="fein">Daten bleiben in der EU. Gesundheit, Privates und Politik werden nie gespeichert.${zugang.demo ? " Demo mit erfundenen Daten." : ""}</p>
         <span class="lab" style="margin-top:18px;display:block">Aussehen</span>
         <div class="looks">${LOOKS.map(([k, t, f]) => `<button data-look="${k}" class="${(document.documentElement.dataset.look || "konzept") === k ? "an" : ""}"><i style="background:${f}"></i>${t}</button>`).join("")}</div>
