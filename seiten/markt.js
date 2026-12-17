@@ -1,4 +1,4 @@
-import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612150227";
+import { MODULE, ROLLE, SEITEN, api, app, datum, esc, zeigeNav } from "../kern.js?v=202612170841";
 
 export default {
   // Zentrale (R6, Konzept-Folien 5, 6, 10): Signal aus dem Feld, Frage der Geschäftsführung, Weiche, Antworten, Thema des Quartals.
@@ -20,7 +20,7 @@ export default {
               ${f.sap ? `<p style="margin-top:10px"><b>Dazu SAP:</b> ${esc(f.sap)}</p>` : ""}</div>`
           : ""
       }
-      <div class="k-karte dunkel"><div class="t">Frage der Geschäftsführung · bis ${esc(datum(f.bis))}</div><p><b>${esc(f.frage)}</b></p></div>
+      <div class="k-karte dunkel"><div class="t">Frage der Geschäftsführung · ${f.bis && f.bis < new Date().toISOString().slice(0, 10) ? "abgeschlossen" : "bis"} ${esc(datum(f.bis))}</div><p><b>${esc(f.frage)}</b></p></div>
       ${f.kundenfrage ? `<div class="k-ziel"><b>So fragt man den Kunden</b>„${esc(f.kundenfrage)}“</div>` : ""}
       ${f.nachfass ? `<div class="k-ziel leise"><b>Falls es passt</b>„${esc(f.nachfass)}“</div>` : ""}
       ${f.felder.length ? `<div class="k-ziel leise"><b>Antwortfelder</b>${esc(f.felder.join(" · "))}</div>` : ""}
@@ -43,7 +43,8 @@ export default {
       ${
         f.bezugsweg.sichtbar && ges
           ? `<div class="k-karte"><div class="t">${f.bezugsweg.termine} Antworten · ohne Namen</div>
-              <div style="display:flex;height:34px;margin:6px 0 4px">${f.bezugsweg.antworten.map((a, i) => `<span style="width:${pz(a.anzahl, ges)}%;background:${FARBE[i % 4]};color:#fff;font:700 12px/34px Barlow,Arial;text-align:center;overflow:hidden;white-space:nowrap">${esc(a.antwort)} ${pz(a.anzahl, ges)} %</span>`).join("")}</div>
+              <div style="display:flex;height:34px;margin:6px 0 4px">${f.bezugsweg.antworten.map((a, i) => `<span style="width:${pz(a.anzahl, ges)}%;background:${FARBE[i % 4]};color:#fff;font:700 12px/34px Barlow,Arial;text-align:center;overflow:hidden;white-space:nowrap">${pz(a.anzahl, ges) >= 18 ? `${esc(a.antwort)} ${pz(a.anzahl, ges)} %` : ""}</span>`).join("")}</div>
+              <div class="legende-bunt">${f.bezugsweg.antworten.map((a, i) => `<span><i style="background:${FARBE[i % 4]}"></i>${esc(a.antwort)} ${pz(a.anzahl, ges)} %</span>`).join("")}</div>
               ${
                 f.gruende?.sichtbar
                   ? `<div class="t" style="margin-top:14px">Warum</div>${f.gruende.antworten

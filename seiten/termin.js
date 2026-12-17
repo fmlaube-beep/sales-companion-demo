@@ -16,7 +16,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612150227";
+} from "../kern.js?v=202612170841";
 
 export default {
   async termin() {
@@ -219,7 +219,25 @@ export default {
     const fragen = k.fragen || [];
     const n = fragen.length;
     const minuten = Math.max(1, Math.round((Date.now() - new Date(k.zeit).getTime()) / 60000));
-    const titel = n === 0 ? "Heute keine Rückfragen" : n === 1 ? "Nur eine Frage heute" : `${n} kurze Fragen`;
+    // R7-02: Mit echtem Sprachmodell kommen die Rückfragen einige Sekunden nach dem Bericht. Bis dahin nachsehen.
+    const wartetAufFragen = k.fertig === false && k.zustand !== "confirmed";
+    const titel = wartetAufFragen
+      ? "Dein Bericht steht"
+      : n === 0
+        ? "Heute keine Rückfragen"
+        : n === 1
+          ? "Nur eine Frage heute"
+          : `${n} kurze Fragen`;
+    if (wartetAufFragen) {
+      const start = Date.now();
+      const nachsehen = async () => {
+        if (location.hash !== `#kontakt/${id}`) return;
+        const neu = await api(`/api/kontakte/${id}`).catch(() => null);
+        if (neu && (neu.fertig || (neu.fragen || []).length > n)) return SEITEN.kontakt(id);
+        if (Date.now() - start < 90000) setTimeout(nachsehen, 2000);
+      };
+      setTimeout(nachsehen, 2000);
+    }
     const frage = (f, i) => {
       const fokus = f.luecke === "fokus";
       const beantwortet = f.antwort !== null || f.uebersprungen;
@@ -257,6 +275,7 @@ export default {
       }
       ${erzaehlKarte(k.bausteine)}
       ${fragen.map(frage).join("")}
+      ${wartetAufFragen ? `<div class="k-karte frage warten"><div class="t">Gleich da</div><p>Ich prüfe noch, ob eine kurze Rückfrage hilft.</p><div class="punkte" aria-hidden="true"><i></i><i></i><i></i></div></div>` : ""}
       ${k.einstieg_erkannt ? `<div class="k-ok"><i>✓</i><span>Dein vorgemerkter Einstieg hat stattgefunden. Nur du siehst das.</span></div>` : ""}
       ${zusageOk.map((z) => `<div class="k-ok"><i>✓</i><span>Zusage erkannt: ${esc(z.was)} bis ${esc(datumLang(z.faellig))} steht im Kalender.</span></div>`).join("")}
       <div class="k-karte"><div class="t">${esc(b.zusammenfassung)}</div>

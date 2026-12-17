@@ -25,7 +25,7 @@ import {
   status,
   testHinweis,
   zeigeNav,
-} from "../kern.js?v=202612150227";
+} from "../kern.js?v=202612170841";
 
 // Gründe aus /api/entra/rueckkehr (#anmelden/<grund>), in einfachen Worten
 const ANMELDE_FEHLER = {
@@ -200,7 +200,7 @@ export default {
     app.innerHTML = `
       <div class="top"><span class="lab">Heute · ${esc(new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" }))}</span><a class="av av-link" href="#abmelden" title="Abmelden" aria-label="Abmelden">${esc(kuerzel(ich.name))}</a></div>
       <div class="saison">
-        <span class="lab">Saison ${esc(q)} · Woche ${f ? f.woche : "–"} von 13</span>
+        <span class="lab">Saison ${esc(q)}${f ? ` · Woche ${f.woche} von 13` : ""}</span>
         ${
           f
             ? `<div class="wert"><em>${pz === null ? "–" : pz}</em><span>Prozent<br>Ziel 70</span></div>
